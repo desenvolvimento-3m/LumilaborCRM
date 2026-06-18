@@ -1,0 +1,239 @@
+import { supabase } from './supabase'
+
+async function getAccountId() {
+  const { data: { session } } = await supabase.auth.getSession()
+  return session?.user?.id ?? null
+}
+
+function buildPersonPayload(form) {
+  return {
+    full_name: form.full_name?.trim() || '',
+    whatsapp: form.whatsapp?.trim() || null,
+    email: form.email?.trim() || null,
+    linkedin: form.linkedin?.trim() || null,
+    niche: form.niche?.trim() || null,
+    last_contact_at: form.last_contact_at || null,
+    notes: form.notes?.trim() || null,
+  }
+}
+
+/* ── People ─────────────────────────────────────────────── */
+
+export async function listPeople(search = '') {
+  const accountId = await getAccountId()
+  let q = supabase.from('crm_people').select('*').eq('account_id', accountId).order('full_name')
+  if (search.trim()) {
+    const t = search.trim()
+    q = q.or(`full_name.ilike.%${t}%,whatsapp.ilike.%${t}%,email.ilike.%${t}%`)
+  }
+  const { data, error } = await q
+  if (error) throw error
+  return data
+}
+
+export async function createPerson(form) {
+  const account_id = await getAccountId()
+  const { data, error } = await supabase
+    .from('crm_people')
+    .insert({ account_id, ...buildPersonPayload(form) })
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function createPeople(rows) {
+  const account_id = await getAccountId()
+  const payload = rows.map(r => ({ account_id, ...r }))
+  const { data, error } = await supabase.from('crm_people').insert(payload).select()
+  if (error) throw error
+  return data
+}
+
+export async function updatePerson(id, form) {
+  const { data, error } = await supabase
+    .from('crm_people')
+    .update(buildPersonPayload(form))
+    .eq('id', id)
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function deletePerson(id) {
+  const { error } = await supabase.from('crm_people').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function getPersonFunnels(personId) {
+  const { data, error } = await supabase
+    .from('crm_funnel_leads')
+    .select(`
+      id, funnel_id, stage_id, position, entered_at, notes,
+      crm_funnels ( id, name, color ),
+      crm_funnel_stages ( id, name, color )
+    `)
+    .eq('person_id', personId)
+  if (error) throw error
+  return data
+}
+
+/* ── Funnels ─────────────────────────────────────────────── */
+
+export async function listFunnels() {
+  const accountId = await getAccountId()
+  const { data, error } = await supabase
+    .from('crm_funnels_summary')
+    .select('*')
+    .eq('account_id', accountId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+export async function getFunnel(id) {
+  const { data, error } = await supabase
+    .from('crm_funnels')
+    .select('*')
+    .eq('id', id)
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function createFunnel(funnelData, stages) {
+  const account_id = await getAccountId()
+  const { data: funnel, error } = await supabase
+    .from('crm_funnels')
+    .insert({
+      account_id,
+      name: funnelData.name.trim(),
+      description: funnelData.description?.trim() || null,
+      color: funnelData.color || '#22c55e',
+    })
+    .select()
+    .single()
+  if (error) throw error
+
+  if (stages && stages.length > 0) {
+    const stageRows = stages.map((s, i) => ({
+      funnel_id: funnel.id,
+      account_id,
+      name: s.name.trim(),
+      color: s.color || '#3b82f6',
+      position: i,
+    }))
+    const { error: stErr } = await supabase.from('crm_funnel_stages').insert(stageRows)
+    if (stErr) throw stErr
+  }
+
+  return funnel
+}
+
+export async function updateFunnel(id, form) {
+  const { error } = await supabase
+    .from('crm_funnels')
+    .update({
+      name: form.name?.trim(),
+      description: form.description?.trim() || null,
+      color: form.color || '#22c55e',
+    })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteFunnel(id) {
+  const { error } = await supabase.from('crm_funnels').delete().eq('id', id)
+  if (error) throw error
+}
+
+/* ── Stages ─────────────────────────────────────────────── */
+
+export async function listStages(funnelId) {
+  const { data, error } = await supabase
+    .from('crm_funnel_stages')
+    .select('*')
+    .eq('funnel_id', funnelId)
+    .order('position', { ascending: true })
+  if (error) throw error
+  return data
+}
+
+export async function createStage(funnelId, name, color, position) {
+  const account_id = await getAccountId()
+  const { data, error } = await supabase
+    .from('crm_funnel_stages')
+    .insert({ funnel_id: funnelId, account_id, name: name.trim(), color: color || '#3b82f6', position })
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function updateStage(id, updates) {
+  const { error } = await supabase.from('crm_funnel_stages').update(updates).eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteStage(id) {
+  const { error } = await supabase.from('crm_funnel_stages').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function reorderStages(stages) {
+  await Promise.all(
+    stages.map((s, i) =>
+      supabase.from('crm_funnel_stages').update({ position: i }).eq('id', s.id)
+    )
+  )
+}
+
+/* ── Kanban / Leads ─────────────────────────────────────── */
+
+export async function loadKanban(funnelId) {
+  const accountId = await getAccountId()
+  const { data, error } = await supabase
+    .from('crm_leads_full')
+    .select('*')
+    .eq('funnel_id', funnelId)
+    .eq('account_id', accountId)
+    .order('stage_position', { ascending: true })
+    .order('position', { ascending: true })
+  if (error) throw error
+  return data
+}
+
+export async function addLeadToFunnel(funnelId, stageId, personId, position = 0) {
+  const account_id = await getAccountId()
+  const { data, error } = await supabase
+    .from('crm_funnel_leads')
+    .insert({ funnel_id: funnelId, stage_id: stageId, person_id: personId, account_id, position })
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function updateLead(id, updates) {
+  const { error } = await supabase.from('crm_funnel_leads').update(updates).eq('id', id)
+  if (error) throw error
+}
+
+export async function removeLeadFromFunnel(funnelId, personId) {
+  const { error } = await supabase
+    .from('crm_funnel_leads')
+    .delete()
+    .eq('funnel_id', funnelId)
+    .eq('person_id', personId)
+  if (error) throw error
+}
+
+export async function persistLeadsOrder(leads) {
+  if (!leads || leads.length === 0) return
+  await Promise.all(
+    leads.map((l, i) =>
+      supabase.from('crm_funnel_leads').update({ position: i }).eq('id', l.id)
+    )
+  )
+}

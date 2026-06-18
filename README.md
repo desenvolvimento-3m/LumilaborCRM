@@ -97,3 +97,4 @@ src/
 > Este frontend **agenda e gerencia** os disparos no banco. O envio efetivo às
 > Evolution API (mudando o status para `sending`/`sent`/`failed`) é responsabilidade
 > do seu worker/backend que consome a fila — fora do escopo desta interface.
+# Flowpp

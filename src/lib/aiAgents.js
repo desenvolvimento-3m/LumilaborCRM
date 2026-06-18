@@ -1,0 +1,143 @@
+import { supabase } from './supabase'
+
+async function getAccountId() {
+  const { data: { session } } = await supabase.auth.getSession()
+  return session?.user?.id ?? null
+}
+
+/* ── Agents ─────────────────────────────────────────────────── */
+
+export async function listAgents() {
+  const accountId = await getAccountId()
+  const { data, error } = await supabase
+    .from('ai_agents')
+    .select('*, evolution_instances(name, instance)')
+    .eq('account_id', accountId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return data || []
+}
+
+export async function createAgent(form) {
+  const account_id = await getAccountId()
+  const { data, error } = await supabase
+    .from('ai_agents')
+    .insert({
+      account_id,
+      name: form.name.trim(),
+      client_name: form.client_name?.trim() || null,
+      description: form.description?.trim() || null,
+      system_prompt: form.system_prompt || '',
+      evolution_instance_id: form.evolution_instance_id || null,
+      n8n_base_url: form.n8n_base_url?.trim() || null,
+      model: form.model || 'gpt-4.1',
+      active: form.active ?? true,
+    })
+    .select('*, evolution_instances(name, instance)')
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function updateAgent(id, form) {
+  const { data, error } = await supabase
+    .from('ai_agents')
+    .update({
+      name: form.name.trim(),
+      client_name: form.client_name?.trim() || null,
+      description: form.description?.trim() || null,
+      system_prompt: form.system_prompt || '',
+      evolution_instance_id: form.evolution_instance_id || null,
+      n8n_base_url: form.n8n_base_url?.trim() || null,
+      model: form.model || 'gpt-4.1',
+      active: form.active ?? true,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', id)
+    .select('*, evolution_instances(name, instance)')
+    .single()
+  if (error) throw error
+  return data
+}
+
+export async function setAgentActive(id, active) {
+  const { error } = await supabase
+    .from('ai_agents')
+    .update({ active, updated_at: new Date().toISOString() })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteAgent(id) {
+  const { error } = await supabase.from('ai_agents').delete().eq('id', id)
+  if (error) throw error
+}
+
+/* ── Conversations ──────────────────────────────────────────── */
+
+export async function listConversations(agentId, { search = '' } = {}) {
+  let q = supabase
+    .from('ai_conversations')
+    .select('*')
+    .eq('agent_id', agentId)
+    .order('last_message_at', { ascending: false, nullsFirst: false })
+
+  if (search.trim()) {
+    q = q.or(`phone.ilike.%${search}%,contact_name.ilike.%${search}%`)
+  }
+
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+/* ── Follow-ups ─────────────────────────────────────────────── */
+
+export async function listFollowups(agentId, { status = '' } = {}) {
+  let q = supabase
+    .from('ai_followups')
+    .select('*')
+    .eq('agent_id', agentId)
+    .order('scheduled_at')
+
+  if (status) q = q.eq('status', status)
+
+  const { data, error } = await q
+  if (error) throw error
+  return data || []
+}
+
+export async function cancelFollowup(id) {
+  const { error } = await supabase
+    .from('ai_followups')
+    .update({ status: 'cancelled' })
+    .eq('id', id)
+  if (error) throw error
+}
+
+export async function updateFollowup(id, { message, scheduled_at }) {
+  const { error } = await supabase
+    .from('ai_followups')
+    .update({ message, scheduled_at })
+    .eq('id', id)
+  if (error) throw error
+}
+
+/* ── Messages ───────────────────────────────────────────────── */
+
+export async function listMessages(conversationId) {
+  const { data, error } = await supabase
+    .from('ai_messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  return data || []
+}
+
+/* ── Helpers ────────────────────────────────────────────────── */
+
+export function getWebhookUrl(agent) {
+  if (!agent?.n8n_base_url || !agent?.id) return null
+  return `${agent.n8n_base_url.replace(/\/$/, '')}/webhook/ai-agent?agent=${agent.id}`
+}
