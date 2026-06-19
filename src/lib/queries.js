@@ -207,6 +207,20 @@ export async function setTaskStatus(taskId, status, extra = {}) {
   if (error) throw error
 }
 
+// Transição atômica pending → sending. Retorna true apenas se a task estava
+// realmente em 'pending' e foi "claimed" com sucesso. Qualquer chamada
+// concorrente (segunda aba, duplo clique, etc.) receberá false e deve abortar.
+export async function claimTaskForSending(taskId) {
+  const { data, error } = await supabase
+    .from('tasks')
+    .update({ status: 'sending' })
+    .eq('id', taskId)
+    .eq('status', 'pending')
+    .select('id')
+  if (error) throw error
+  return (data?.length ?? 0) > 0
+}
+
 // Reenviar uma task que falhou: volta para pending e zera os erros, inclusive
 // nos vínculos de grupo que falharam.
 export async function retryTask(taskId) {
@@ -230,12 +244,15 @@ export async function deleteTask(taskId) {
   if (error) throw error
 }
 
-// Atualiza o status de um vínculo task_group específico (para envio manual)
+// Atualiza o status de um vínculo task_group específico (para envio manual).
+// O filtro .eq('status', 'pending') é intencional: impede sobrescrever um
+// grupo já marcado como 'sent' em caso de chamadas concorrentes (idempotência).
 export async function updateTaskGroupStatus(taskId, groupId, status, extra = {}) {
   const { error } = await supabase
     .from('task_groups')
     .update({ status, ...extra })
     .eq('task_id', taskId)
     .eq('group_id', groupId)
+    .eq('status', 'pending')
   if (error) throw error
 }

@@ -17,6 +17,7 @@ import Funnels from './pages/crm/Funnels'
 import FunnelKanban from './pages/crm/FunnelKanban'
 import AIAgents from './pages/ai/AIAgents'
 import AIAgentDetail from './pages/ai/AIAgentDetail'
+import InvitePage from './pages/InvitePage'
 
 function Spinner() {
   return (
@@ -52,7 +53,8 @@ function AdminRoute({ children }) {
 function AppRoutes() {
   return (
     <Routes>
-      {/* Public auth pages */}
+      {/* Public pages */}
+      <Route path="/invite" element={<InvitePage />} />
       <Route path="/login" element={<AuthRoute><Login /></AuthRoute>} />
       <Route path="/signup" element={<AuthRoute><Signup /></AuthRoute>} />
 

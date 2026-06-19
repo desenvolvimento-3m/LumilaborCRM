@@ -90,6 +90,7 @@ export default function CampaignDetail({ open, onClose, campaign, onChanged }) {
   const [contactFilter, setContactFilter] = useState('all')
   const [sendState, setSendState] = useState(null) // { total, sent, failed, running }
   const abortRef = useRef(false)
+  const isSendingRef = useRef(false)
   const [showAddContacts, setShowAddContacts] = useState(false)
   const [addText, setAddText] = useState('')
   const [addBusy, setAddBusy] = useState(false)
@@ -135,15 +136,21 @@ export default function CampaignDetail({ open, onClose, campaign, onChanged }) {
 
   /* ── Send campaign ──────────────────────────────────────── */
   async function handleSend() {
+    // Guard ref-level: evita disparo duplo antes do re-render (ex: clique duplo)
+    if (isSendingRef.current) return
+    isSendingRef.current = true
+
     const instance = await getInstanceById(campaign.evolution_instance_id)
     if (!instance) {
       toast.error('Instância Evolution não encontrada. Configure em Configurações.')
+      isSendingRef.current = false
       return
     }
 
     const pending = contacts.filter((c) => c.status === 'pending')
     if (pending.length === 0) {
       toast.error('Não há contatos pendentes para enviar.')
+      isSendingRef.current = false
       return
     }
 
@@ -158,6 +165,7 @@ export default function CampaignDetail({ open, onClose, campaign, onChanged }) {
     } catch (err) {
       toast.error('Erro ao iniciar execução: ' + err.message)
       setSendState(null)
+      isSendingRef.current = false
       return
     }
 
@@ -205,6 +213,7 @@ export default function CampaignDetail({ open, onClose, campaign, onChanged }) {
       await load()
     } catch {}
 
+    isSendingRef.current = false
     setSendState((s) => ({ ...s, running: false }))
     if (wasAborted) {
       toast.info(`Envio interrompido. ${sent} enviados, ${failed} falhas.`)

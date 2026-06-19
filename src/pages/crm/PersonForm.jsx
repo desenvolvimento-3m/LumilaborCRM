@@ -11,6 +11,18 @@ const EMPTY = {
   niche: '',
   last_contact_at: '',
   notes: '',
+  tags: [],
+}
+
+function tagStyle(tag) {
+  let h = 0
+  for (let i = 0; i < tag.length; i++) h = tag.charCodeAt(i) + ((h << 5) - h)
+  h = Math.abs(h) % 360
+  return {
+    color: `hsl(${h},80%,70%)`,
+    backgroundColor: `hsl(${h},50%,18%)`,
+    boxShadow: `inset 0 0 0 1px hsl(${h},45%,30%)`,
+  }
 }
 
 function toDatetimeLocal(iso) {
@@ -30,10 +42,12 @@ export default function PersonForm({ open, onClose, person, onSaved }) {
   const [form, setForm] = useState(EMPTY)
   const [errors, setErrors] = useState({})
   const [busy, setBusy] = useState(false)
+  const [tagInput, setTagInput] = useState('')
 
   useEffect(() => {
     if (!open) return
     setErrors({})
+    setTagInput('')
     if (person) {
       setForm({
         full_name: person.full_name || '',
@@ -43,11 +57,24 @@ export default function PersonForm({ open, onClose, person, onSaved }) {
         niche: person.niche || '',
         last_contact_at: toDatetimeLocal(person.last_contact_at),
         notes: person.notes || '',
+        tags: person.tags || [],
       })
     } else {
       setForm(EMPTY)
     }
   }, [open, person])
+
+  function addTag() {
+    const t = tagInput.trim()
+    if (!t) return
+    if ((form.tags || []).includes(t)) { setTagInput(''); return }
+    set('tags', [...(form.tags || []), t])
+    setTagInput('')
+  }
+
+  function removeTag(tag) {
+    set('tags', (form.tags || []).filter(t => t !== tag))
+  }
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
 
@@ -64,7 +91,7 @@ export default function PersonForm({ open, onClose, person, onSaved }) {
 
     setBusy(true)
     try {
-      const payload = { ...form, last_contact_at: fromDatetimeLocal(form.last_contact_at) }
+      const payload = { ...form, last_contact_at: fromDatetimeLocal(form.last_contact_at), tags: form.tags || [] }
       if (editing) {
         await updatePerson(person.id, payload)
         toast.success('Contato atualizado.')
@@ -164,6 +191,47 @@ export default function PersonForm({ open, onClose, person, onSaved }) {
             value={form.notes}
             onChange={e => set('notes', e.target.value)}
           />
+        </Field>
+
+        <Field label="Etiquetas">
+          <div className="flex gap-2">
+            <input
+              className="flex-1"
+              placeholder="Digite e pressione Enter para adicionar…"
+              value={tagInput}
+              onChange={e => setTagInput(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }}
+            />
+            <button
+              type="button"
+              className="btn-secondary shrink-0"
+              onClick={addTag}
+              disabled={!tagInput.trim()}
+            >
+              Adicionar
+            </button>
+          </div>
+          {(form.tags || []).length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {form.tags.map(tag => (
+                <span
+                  key={tag}
+                  className="chip inline-flex items-center gap-1 px-2 py-0.5 text-xs"
+                  style={tagStyle(tag)}
+                >
+                  {tag}
+                  <button
+                    type="button"
+                    className="ml-0.5 leading-none hover:opacity-70 transition-opacity"
+                    onClick={() => removeTag(tag)}
+                    title="Remover etiqueta"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </Field>
       </div>
     </Modal>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Plus,
   Send,
@@ -25,6 +25,7 @@ import { TASK_STATUS_LIST, MESSAGE_TYPE_LIST, can } from '../lib/constants'
 import {
   listTasks,
   listTaskGroups,
+  claimTaskForSending,
   setTaskStatus,
   updateTaskGroupStatus,
   retryTask,
@@ -44,6 +45,9 @@ export default function Tasks() {
   const [editing, setEditing] = useState(null)
   const [confirm, setConfirm] = useState(null)
   const [sendingId, setSendingId] = useState(null)
+  // Ref-level lock: impede chamadas concorrentes mesmo que o estado React
+  // ainda não tenha re-renderizado (ex: duplo clique antes do próximo frame).
+  const isSendingRef = useRef(false)
 
   const filtered = useMemo(() => {
     return (tasks || []).filter((t) => {
@@ -113,9 +117,18 @@ export default function Tasks() {
   }
 
   async function executeSendNow(task) {
+    // Guard JS-level: evita invocação concorrente antes do re-render
+    if (isSendingRef.current) return
+    isSendingRef.current = true
     setSendingId(task.id)
     try {
-      await setTaskStatus(task.id, 'sending')
+      // Guard DB-level (atômico): só prossegue se a task estava em 'pending'.
+      // Protege contra duas abas abertas ou qualquer outra chamada concorrente.
+      const claimed = await claimTaskForSending(task.id)
+      if (!claimed) {
+        toast.error('Este disparo já está sendo enviado ou já foi processado.')
+        return
+      }
 
       const taskGroups = await listTaskGroups(task.id)
       const pendingGroups = taskGroups.filter((tg) => tg.status === 'pending')
@@ -176,6 +189,7 @@ export default function Tasks() {
         await setTaskStatus(task.id, 'failed', { error_message: e.message.slice(0, 500) })
       } catch {}
     } finally {
+      isSendingRef.current = false
       setSendingId(null)
       refetch()
     }

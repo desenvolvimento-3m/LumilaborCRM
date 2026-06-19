@@ -147,6 +147,7 @@ export default function AIAgents() {
         open={formOpen}
         onClose={() => setFormOpen(false)}
         agent={editTarget}
+        agents={data}
         onSaved={refresh}
       />
 

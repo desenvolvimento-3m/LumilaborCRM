@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   Phone, Mail, Linkedin, Tag, Clock, FileText,
   Plus, Trash2, Pencil, X, ChevronUp,
-  GitBranch, ExternalLink,
+  GitBranch, ExternalLink, Hash,
 } from 'lucide-react'
 import Modal from '../../components/Modal'
 import { useToast } from '../../components/Toast'
@@ -14,6 +14,17 @@ import {
 function fmt(iso) {
   if (!iso) return '—'
   return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+function tagStyle(tag) {
+  let h = 0
+  for (let i = 0; i < tag.length; i++) h = tag.charCodeAt(i) + ((h << 5) - h)
+  h = Math.abs(h) % 360
+  return {
+    color: `hsl(${h},80%,70%)`,
+    backgroundColor: `hsl(${h},50%,18%)`,
+    boxShadow: `inset 0 0 0 1px hsl(${h},45%,30%)`,
+  }
 }
 
 function InfoRow({ icon: Icon, label, value, href }) {
@@ -188,6 +199,22 @@ export default function PersonDetail({
           <InfoRow icon={Tag} label="Nicho" value={person.niche} />
           <InfoRow icon={Clock} label="Último contato" value={fmt(person.last_contact_at)} />
         </div>
+
+        {person.tags?.length > 0 && (
+          <div className="flex items-start gap-3">
+            <Hash className="w-4 h-4 text-ink-ghost mt-0.5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-ink-ghost uppercase tracking-wider mb-1.5">Etiquetas</p>
+              <div className="flex flex-wrap gap-1.5">
+                {person.tags.map(tag => (
+                  <span key={tag} className="chip px-2 py-0.5 text-xs" style={tagStyle(tag)}>
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {person.notes && (
           <div className="bg-surface-raised border border-line rounded-lg p-3">

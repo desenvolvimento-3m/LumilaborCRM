@@ -14,6 +14,7 @@ function buildPersonPayload(form) {
     niche: form.niche?.trim() || null,
     last_contact_at: form.last_contact_at || null,
     notes: form.notes?.trim() || null,
+    tags: form.tags?.length ? form.tags : null,
   }
 }
 

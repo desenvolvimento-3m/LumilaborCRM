@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Layers, Plus, Pencil, Trash2, Users, GitBranch, ChevronRight } from 'lucide-react'
+import { Layers, Plus, Pencil, Trash2, Users, GitBranch, ChevronRight, Share2 } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
 import { LoadingState, ErrorState, EmptyState } from '../../components/States'
 import { useAsync } from '../../hooks/useAsync'
@@ -8,6 +8,7 @@ import ConfirmDialog from '../../components/ConfirmDialog'
 import { useToast } from '../../components/Toast'
 import { listFunnels, deleteFunnel } from '../../lib/crm'
 import FunnelForm from './FunnelForm'
+import ShareModal from '../sharing/ShareModal'
 
 export default function Funnels() {
   const toast = useToast()
@@ -17,6 +18,7 @@ export default function Funnels() {
   const [formOpen, setFormOpen] = useState(false)
   const [editTarget, setEditTarget] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [shareTarget, setShareTarget] = useState(null)
 
   function refresh() { funnels.refetch() }
   function openCreate() { setEditTarget(null); setFormOpen(true) }
@@ -74,6 +76,7 @@ export default function Funnels() {
               onClick={() => navigate(`/crm/funnels/${f.id}`)}
               onEdit={e => { e.stopPropagation(); openEdit(f) }}
               onDelete={e => { e.stopPropagation(); setDeleteTarget(f) }}
+              onShare={e => { e.stopPropagation(); setShareTarget(f) }}
             />
           ))}
         </div>
@@ -94,11 +97,19 @@ export default function Funnels() {
         message={`Excluir "${deleteTarget?.name}"? Todas as etapas e membros do funil serão removidos. As pessoas não serão afetadas.`}
         danger
       />
+
+      <ShareModal
+        open={Boolean(shareTarget)}
+        onClose={() => setShareTarget(null)}
+        resource="funnel"
+        funnelId={shareTarget?.id}
+        resourceName={shareTarget?.name}
+      />
     </>
   )
 }
 
-function FunnelCard({ funnel: f, onClick, onEdit, onDelete }) {
+function FunnelCard({ funnel: f, onClick, onEdit, onDelete, onShare }) {
   return (
     <div
       className="card p-4 flex flex-col gap-4 cursor-pointer hover:border-line transition group"
@@ -143,6 +154,9 @@ function FunnelCard({ funnel: f, onClick, onEdit, onDelete }) {
           onClick={onClick}
         >
           Abrir kanban
+        </button>
+        <button className="btn-ghost !px-2.5 !py-1.5" title="Compartilhar" onClick={onShare}>
+          <Share2 className="w-3.5 h-3.5" />
         </button>
         <button className="btn-ghost !px-2.5 !py-1.5" title="Editar" onClick={onEdit}>
           <Pencil className="w-3.5 h-3.5" />

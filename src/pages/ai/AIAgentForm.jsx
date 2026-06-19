@@ -22,7 +22,7 @@ Seu papel é:
 Tom de voz: profissional e amigável.
 Idioma: Português brasileiro.`
 
-export default function AIAgentForm({ open, onClose, agent, onSaved }) {
+export default function AIAgentForm({ open, onClose, agent, agents = [], onSaved }) {
   const toast = useToast()
   const editing = Boolean(agent)
 
@@ -67,9 +67,17 @@ export default function AIAgentForm({ open, onClose, agent, onSaved }) {
     setForm(prev => ({ ...prev, [field]: value }))
   }
 
+  // Agente (se houver) que já usa a instância selecionada, excluindo o atual em edição
+  const instanceConflict = form.evolution_instance_id
+    ? agents.find(a => a.evolution_instance_id === form.evolution_instance_id && a.id !== agent?.id)
+    : null
+
   function validate() {
     const e = {}
     if (!form.name.trim()) e.name = 'Nome é obrigatório.'
+    if (instanceConflict) {
+      e.evolution_instance_id = `Esta instância já está em uso pelo agente "${instanceConflict.name}". Cada instância pode ter apenas um agente.`
+    }
     return e
   }
 
@@ -190,17 +198,26 @@ export default function AIAgentForm({ open, onClose, agent, onSaved }) {
           <div>
             <label className="label">Instância Evolution</label>
             <select
-              className="w-full"
+              className={`w-full ${errors.evolution_instance_id ? 'border-status-failed' : ''}`}
               value={form.evolution_instance_id}
-              onChange={e => set('evolution_instance_id', e.target.value)}
+              onChange={e => {
+                set('evolution_instance_id', e.target.value)
+                if (errors.evolution_instance_id) setErrors(prev => ({ ...prev, evolution_instance_id: undefined }))
+              }}
             >
               <option value="">— Nenhuma —</option>
-              {instances.map(inst => (
-                <option key={inst.id} value={inst.id}>
-                  {inst.name || inst.instance}
-                </option>
-              ))}
+              {instances.map(inst => {
+                const usedBy = agents.find(a => a.evolution_instance_id === inst.id && a.id !== agent?.id)
+                return (
+                  <option key={inst.id} value={inst.id} disabled={Boolean(usedBy)}>
+                    {inst.name || inst.instance}{usedBy ? ` — em uso por "${usedBy.name}"` : ''}
+                  </option>
+                )
+              })}
             </select>
+            {errors.evolution_instance_id && (
+              <p className="text-xs text-status-failed mt-1">{errors.evolution_instance_id}</p>
+            )}
           </div>
           <div>
             <label className="label">Modelo IA</label>

@@ -17,7 +17,14 @@ export default function Login() {
     setLoading(true)
     try {
       await signIn(email, password)
-      navigate('/')
+      // Se havia um convite pendente, redireciona de volta para aceitar
+      const pendingToken = sessionStorage.getItem('invite_token')
+      if (pendingToken) {
+        sessionStorage.removeItem('invite_token')
+        navigate(`/invite?token=${pendingToken}`)
+      } else {
+        navigate('/')
+      }
     } catch (err) {
       setError(err.message || 'Erro ao fazer login')
     } finally {
