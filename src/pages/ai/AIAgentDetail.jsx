@@ -10,7 +10,7 @@ import {
 } from '../../lib/aiAgents'
 import AIAgentForm from './AIAgentForm'
 import Modal from '../../components/Modal'
-import { listFunnels, listStages, loadKanban } from '../../lib/crm'
+import { listFunnels, listStages, loadKanban, listPeople } from '../../lib/crm'
 
 const STATUS_CONV = {
   active:    { label: 'Ativo',      cls: 'text-accent bg-accent-soft' },
@@ -387,11 +387,17 @@ function FollowupsTab({ agentId }) {
 
   // create state
   const [createOpen, setCreateOpen] = useState(false)
-  const [createMode, setCreateMode] = useState('manual') // 'manual' | 'crm'
+  const [createMode, setCreateMode] = useState('manual') // 'manual' | 'people' | 'crm'
   const [createForm, setCreateForm] = useState(EMPTY_CREATE)
   const [createBusy, setCreateBusy] = useState(false)
 
-  // crm selector state
+  // people selector state
+  const [people, setPeople] = useState([])
+  const [peopleSearch, setPeopleSearch] = useState('')
+  const [peopleSelected, setPeopleSelected] = useState(new Set())
+  const [peopleLoading, setPeopleLoading] = useState(false)
+
+  // crm funnel/stage selector state
   const [funnels, setFunnels] = useState([])
   const [stages, setStages] = useState([])
   const [crmLeads, setCrmLeads] = useState([])
@@ -405,6 +411,22 @@ function FollowupsTab({ agentId }) {
     [agentId, statusFilter],
   )
   const fus = useAsync(load, [agentId, statusFilter])
+
+  // load people when switching to people mode
+  useEffect(() => {
+    if (createMode !== 'people' || !createOpen) return
+    setPeopleSearch('')
+    setPeopleSelected(new Set())
+    setPeopleLoading(true)
+    listPeople('').then(setPeople).catch(() => {}).finally(() => setPeopleLoading(false))
+  }, [createMode, createOpen])
+
+  // re-search people when search term changes
+  useEffect(() => {
+    if (createMode !== 'people') return
+    setPeopleLoading(true)
+    listPeople(peopleSearch).then(setPeople).catch(() => {}).finally(() => setPeopleLoading(false))
+  }, [peopleSearch, createMode])
 
   // load funnels when switching to CRM mode
   useEffect(() => {
@@ -444,11 +466,31 @@ function FollowupsTab({ agentId }) {
     setCreateOpen(false)
     setCreateForm(EMPTY_CREATE)
     setCreateMode('manual')
+    setPeople([])
+    setPeopleSearch('')
+    setPeopleSelected(new Set())
     setCrmFunnelId('')
     setCrmStageId('')
     setStages([])
     setCrmLeads([])
     setCrmSelected(new Set())
+  }
+
+  function togglePerson(id) {
+    setPeopleSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  function toggleAllPeople() {
+    const eligible = people.filter(p => p.whatsapp)
+    if (peopleSelected.size === eligible.length) {
+      setPeopleSelected(new Set())
+    } else {
+      setPeopleSelected(new Set(eligible.map(p => p.id)))
+    }
   }
 
   function toggleLead(id) {
@@ -506,6 +548,7 @@ function FollowupsTab({ agentId }) {
   async function handleCreate() {
     if (!createForm.message.trim()) return toast.error('Mensagem é obrigatória.')
     if (!createForm.scheduled_at) return toast.error('Data e hora são obrigatórias.')
+    const iso = new Date(createForm.scheduled_at).toISOString()
 
     if (createMode === 'manual') {
       if (!createForm.phone.trim()) return toast.error('Telefone é obrigatório.')
@@ -515,7 +558,7 @@ function FollowupsTab({ agentId }) {
           phone: createForm.phone,
           contact_name: createForm.contact_name,
           message: createForm.message,
-          scheduled_at: new Date(createForm.scheduled_at).toISOString(),
+          scheduled_at: iso,
         })
         toast.success('Follow-up agendado.')
         closeCreate()
@@ -525,32 +568,30 @@ function FollowupsTab({ agentId }) {
       } finally {
         setCreateBusy(false)
       }
-    } else {
-      // CRM mode: one followup per selected lead
-      if (crmSelected.size === 0) return toast.error('Selecione pelo menos 1 lead.')
-      setCreateBusy(true)
-      const selectedLeads = crmLeads.filter(l => crmSelected.has(l.id))
-      const iso = new Date(createForm.scheduled_at).toISOString()
-      let ok = 0, fail = 0
-      for (const lead of selectedLeads) {
-        try {
-          await createFollowup(agentId, {
-            phone: lead.whatsapp,
-            contact_name: lead.full_name || null,
-            message: createForm.message,
-            scheduled_at: iso,
-          })
-          ok++
-        } catch {
-          fail++
-        }
-      }
-      setCreateBusy(false)
-      if (ok > 0) toast.success(`${ok} follow-up${ok > 1 ? 's' : ''} agendado${ok > 1 ? 's' : ''}.`)
-      if (fail > 0) toast.error(`${fail} falhou ao agendar.`)
-      closeCreate()
-      fus.refetch()
+      return
     }
+
+    // people or crm mode: batch create
+    const batch = createMode === 'people'
+      ? people.filter(p => peopleSelected.has(p.id)).map(p => ({ phone: p.whatsapp, contact_name: p.full_name || null }))
+      : crmLeads.filter(l => crmSelected.has(l.id)).map(l => ({ phone: l.whatsapp, contact_name: l.full_name || null }))
+
+    if (batch.length === 0) return toast.error('Selecione pelo menos 1 contato.')
+    setCreateBusy(true)
+    let ok = 0, fail = 0
+    for (const item of batch) {
+      try {
+        await createFollowup(agentId, { ...item, message: createForm.message, scheduled_at: iso })
+        ok++
+      } catch {
+        fail++
+      }
+    }
+    setCreateBusy(false)
+    if (ok > 0) toast.success(`${ok} follow-up${ok > 1 ? 's' : ''} agendado${ok > 1 ? 's' : ''}.`)
+    if (fail > 0) toast.error(`${fail} falhou ao agendar.`)
+    closeCreate()
+    fus.refetch()
   }
 
   function fmt(ts) {
@@ -667,9 +708,11 @@ function FollowupsTab({ agentId }) {
             <button className="btn-primary" onClick={handleCreate} disabled={createBusy}>
               {createBusy
                 ? 'Agendando…'
-                : createMode === 'crm' && crmSelected.size > 1
-                  ? `Agendar ${crmSelected.size} follow-ups`
-                  : 'Agendar'}
+                : createMode === 'people' && peopleSelected.size > 1
+                  ? `Agendar ${peopleSelected.size} follow-ups`
+                  : createMode === 'crm' && crmSelected.size > 1
+                    ? `Agendar ${crmSelected.size} follow-ups`
+                    : 'Agendar'}
             </button>
           </>
         }
@@ -677,22 +720,21 @@ function FollowupsTab({ agentId }) {
         <div className="space-y-4">
           {/* mode toggle */}
           <div className="flex rounded-lg border border-line overflow-hidden text-sm">
-            <button
-              className={`flex-1 flex items-center justify-center gap-2 py-2 transition ${
-                createMode === 'manual' ? 'bg-accent text-[#0a0a0b] font-medium' : 'text-ink-muted hover:text-ink'
-              }`}
-              onClick={() => setCreateMode('manual')}
-            >
-              <User className="w-3.5 h-3.5" /> Manual
-            </button>
-            <button
-              className={`flex-1 flex items-center justify-center gap-2 py-2 transition border-l border-line ${
-                createMode === 'crm' ? 'bg-accent text-[#0a0a0b] font-medium' : 'text-ink-muted hover:text-ink'
-              }`}
-              onClick={() => setCreateMode('crm')}
-            >
-              <Users className="w-3.5 h-3.5" /> Do CRM
-            </button>
+            {[
+              { id: 'manual',  icon: <User className="w-3.5 h-3.5" />,  label: 'Manual' },
+              { id: 'people',  icon: <Users className="w-3.5 h-3.5" />, label: 'Contatos' },
+              { id: 'crm',     icon: <Clock className="w-3.5 h-3.5" />, label: 'Etapa do Funil' },
+            ].map((m, i) => (
+              <button
+                key={m.id}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 transition text-xs ${
+                  i > 0 ? 'border-l border-line' : ''
+                } ${createMode === m.id ? 'bg-accent text-[#0a0a0b] font-medium' : 'text-ink-muted hover:text-ink'}`}
+                onClick={() => setCreateMode(m.id)}
+              >
+                {m.icon} {m.label}
+              </button>
+            ))}
           </div>
 
           {createMode === 'manual' ? (
@@ -715,6 +757,68 @@ function FollowupsTab({ agentId }) {
                   value={createForm.contact_name}
                   onChange={e => setCreateForm(p => ({ ...p, contact_name: e.target.value }))}
                 />
+              </div>
+            </>
+          ) : createMode === 'people' ? (
+            <>
+              {/* people search + checklist */}
+              <div>
+                <input
+                  className="w-full"
+                  placeholder="Buscar por nome, WhatsApp ou e-mail…"
+                  value={peopleSearch}
+                  onChange={e => setPeopleSearch(e.target.value)}
+                />
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="label mb-0">Contatos <span className="text-status-failed">*</span></label>
+                  {people.filter(p => p.whatsapp).length > 0 && (
+                    <button className="text-[11px] text-accent hover:underline" onClick={toggleAllPeople}>
+                      {peopleSelected.size === people.filter(p => p.whatsapp).length ? 'Desmarcar todos' : 'Selecionar todos'}
+                    </button>
+                  )}
+                </div>
+                {peopleLoading ? (
+                  <p className="text-sm text-ink-ghost py-3 text-center">Carregando…</p>
+                ) : people.length === 0 ? (
+                  <p className="text-sm text-ink-ghost py-3 text-center">Nenhum contato encontrado.</p>
+                ) : (
+                  <div className="border border-line rounded-lg overflow-hidden divide-y divide-line max-h-52 overflow-y-auto">
+                    {people.map(person => {
+                      const hasPhone = !!person.whatsapp
+                      const checked = peopleSelected.has(person.id)
+                      return (
+                        <label
+                          key={person.id}
+                          className={`flex items-center gap-3 px-3 py-2.5 transition ${
+                            hasPhone ? 'cursor-pointer hover:bg-surface-hover' : 'opacity-40 cursor-not-allowed'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={!hasPhone}
+                            onChange={() => hasPhone && togglePerson(person.id)}
+                            className="shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm text-ink truncate">{person.full_name || '—'}</p>
+                            {person.whatsapp
+                              ? <p className="text-[11px] text-ink-ghost font-mono">{person.whatsapp}</p>
+                              : <p className="text-[11px] text-status-failed">Sem WhatsApp</p>
+                            }
+                          </div>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+                {peopleSelected.size > 0 && (
+                  <p className="text-[11px] text-accent mt-1.5">
+                    {peopleSelected.size} contato{peopleSelected.size > 1 ? 's' : ''} selecionado{peopleSelected.size > 1 ? 's' : ''}
+                  </p>
+                )}
               </div>
             </>
           ) : (
