@@ -77,7 +77,7 @@ export default function Layout({ children }) {
             <MessageCircle className="w-5 h-5 text-[#0a0a0b]" strokeWidth={2.5} />
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold text-ink">WhatsOp</p>
+            <p className="text-sm font-semibold text-ink">Flow Gadget</p>
             <p className="text-[10px] text-ink-faint uppercase tracking-wider">WhatsApp Ops</p>
           </div>
         </div>
@@ -150,7 +150,7 @@ export default function Layout({ children }) {
             <div className="w-7 h-7 rounded-md bg-accent flex items-center justify-center">
               <MessageCircle className="w-4 h-4 text-[#0a0a0b]" strokeWidth={2.5} />
             </div>
-            <span className="text-sm font-semibold">WhatsOp</span>
+            <span className="text-sm font-semibold">Flow Gadget</span>
           </div>
           <div className="flex items-center gap-2">
             <Link to="/profile" className="w-7 h-7 rounded-full bg-accent-soft flex items-center justify-center text-accent text-xs font-semibold">
