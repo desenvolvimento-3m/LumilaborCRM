@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { Bot, ArrowLeft, Copy, Check, Pencil, MessageSquare, Clock, User, Link as LinkIcon, X, Plus } from 'lucide-react'
+import { Bot, ArrowLeft, Copy, Check, Pencil, MessageSquare, Clock, User, Link as LinkIcon, X, Plus, Users } from 'lucide-react'
 import { useAsync } from '../../hooks/useAsync'
 import { LoadingState, ErrorState } from '../../components/States'
 import { useToast } from '../../components/Toast'
@@ -10,6 +10,7 @@ import {
 } from '../../lib/aiAgents'
 import AIAgentForm from './AIAgentForm'
 import Modal from '../../components/Modal'
+import { listFunnels, listStages, loadKanban } from '../../lib/crm'
 
 const STATUS_CONV = {
   active:    { label: 'Ativo',      cls: 'text-accent bg-accent-soft' },
@@ -386,14 +387,86 @@ function FollowupsTab({ agentId }) {
 
   // create state
   const [createOpen, setCreateOpen] = useState(false)
+  const [createMode, setCreateMode] = useState('manual') // 'manual' | 'crm'
   const [createForm, setCreateForm] = useState(EMPTY_CREATE)
   const [createBusy, setCreateBusy] = useState(false)
+
+  // crm selector state
+  const [funnels, setFunnels] = useState([])
+  const [stages, setStages] = useState([])
+  const [crmLeads, setCrmLeads] = useState([])
+  const [crmFunnelId, setCrmFunnelId] = useState('')
+  const [crmStageId, setCrmStageId] = useState('')
+  const [crmSelected, setCrmSelected] = useState(new Set())
+  const [crmLoading, setCrmLoading] = useState(false)
 
   const load = useCallback(
     () => listFollowups(agentId, { status: statusFilter }),
     [agentId, statusFilter],
   )
   const fus = useAsync(load, [agentId, statusFilter])
+
+  // load funnels when switching to CRM mode
+  useEffect(() => {
+    if (createMode !== 'crm' || !createOpen) return
+    listFunnels().then(setFunnels).catch(() => {})
+    setCrmFunnelId('')
+    setCrmStageId('')
+    setStages([])
+    setCrmLeads([])
+    setCrmSelected(new Set())
+  }, [createMode, createOpen])
+
+  // load stages when funnel changes
+  useEffect(() => {
+    if (!crmFunnelId) { setStages([]); setCrmStageId(''); setCrmLeads([]); setCrmSelected(new Set()); return }
+    listStages(crmFunnelId).then(setStages).catch(() => {})
+    setCrmStageId('')
+    setCrmLeads([])
+    setCrmSelected(new Set())
+  }, [crmFunnelId])
+
+  // load leads when stage changes
+  useEffect(() => {
+    if (!crmFunnelId || !crmStageId) { setCrmLeads([]); setCrmSelected(new Set()); return }
+    setCrmLoading(true)
+    loadKanban(crmFunnelId)
+      .then(all => {
+        const inStage = all.filter(l => l.stage_id === crmStageId)
+        setCrmLeads(inStage)
+        setCrmSelected(new Set())
+      })
+      .catch(() => {})
+      .finally(() => setCrmLoading(false))
+  }, [crmFunnelId, crmStageId])
+
+  function closeCreate() {
+    setCreateOpen(false)
+    setCreateForm(EMPTY_CREATE)
+    setCreateMode('manual')
+    setCrmFunnelId('')
+    setCrmStageId('')
+    setStages([])
+    setCrmLeads([])
+    setCrmSelected(new Set())
+  }
+
+  function toggleLead(id) {
+    setCrmSelected(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  function toggleAllLeads() {
+    const eligible = crmLeads.filter(l => l.whatsapp)
+    if (crmSelected.size === eligible.length) {
+      setCrmSelected(new Set())
+    } else {
+      setCrmSelected(new Set(eligible.map(l => l.id)))
+    }
+  }
 
   async function handleCancel(id) {
     try {
@@ -431,25 +504,52 @@ function FollowupsTab({ agentId }) {
   }
 
   async function handleCreate() {
-    if (!createForm.phone.trim()) return toast.error('Telefone é obrigatório.')
     if (!createForm.message.trim()) return toast.error('Mensagem é obrigatória.')
     if (!createForm.scheduled_at) return toast.error('Data e hora são obrigatórias.')
-    setCreateBusy(true)
-    try {
-      await createFollowup(agentId, {
-        phone: createForm.phone,
-        contact_name: createForm.contact_name,
-        message: createForm.message,
-        scheduled_at: new Date(createForm.scheduled_at).toISOString(),
-      })
-      toast.success('Follow-up agendado.')
-      setCreateOpen(false)
-      setCreateForm(EMPTY_CREATE)
-      fus.refetch()
-    } catch (err) {
-      toast.error(err.message)
-    } finally {
+
+    if (createMode === 'manual') {
+      if (!createForm.phone.trim()) return toast.error('Telefone é obrigatório.')
+      setCreateBusy(true)
+      try {
+        await createFollowup(agentId, {
+          phone: createForm.phone,
+          contact_name: createForm.contact_name,
+          message: createForm.message,
+          scheduled_at: new Date(createForm.scheduled_at).toISOString(),
+        })
+        toast.success('Follow-up agendado.')
+        closeCreate()
+        fus.refetch()
+      } catch (err) {
+        toast.error(err.message)
+      } finally {
+        setCreateBusy(false)
+      }
+    } else {
+      // CRM mode: one followup per selected lead
+      if (crmSelected.size === 0) return toast.error('Selecione pelo menos 1 lead.')
+      setCreateBusy(true)
+      const selectedLeads = crmLeads.filter(l => crmSelected.has(l.id))
+      const iso = new Date(createForm.scheduled_at).toISOString()
+      let ok = 0, fail = 0
+      for (const lead of selectedLeads) {
+        try {
+          await createFollowup(agentId, {
+            phone: lead.whatsapp,
+            contact_name: lead.full_name || null,
+            message: createForm.message,
+            scheduled_at: iso,
+          })
+          ok++
+        } catch {
+          fail++
+        }
+      }
       setCreateBusy(false)
+      if (ok > 0) toast.success(`${ok} follow-up${ok > 1 ? 's' : ''} agendado${ok > 1 ? 's' : ''}.`)
+      if (fail > 0) toast.error(`${fail} falhou ao agendar.`)
+      closeCreate()
+      fus.refetch()
     }
   }
 
@@ -553,43 +653,165 @@ function FollowupsTab({ agentId }) {
         </>
       )}
 
-      {/* Modal: criar follow-up manual */}
+      {/* Modal: criar follow-up manual / CRM */}
       <Modal
         open={createOpen}
-        onClose={createBusy ? undefined : () => { setCreateOpen(false); setCreateForm(EMPTY_CREATE) }}
-        size="sm"
+        onClose={createBusy ? undefined : closeCreate}
+        size="md"
         title="Agendar follow-up"
         footer={
           <>
-            <button className="btn-secondary" onClick={() => { setCreateOpen(false); setCreateForm(EMPTY_CREATE) }} disabled={createBusy}>
+            <button className="btn-secondary" onClick={closeCreate} disabled={createBusy}>
               Cancelar
             </button>
             <button className="btn-primary" onClick={handleCreate} disabled={createBusy}>
-              {createBusy ? 'Agendando…' : 'Agendar'}
+              {createBusy
+                ? 'Agendando…'
+                : createMode === 'crm' && crmSelected.size > 1
+                  ? `Agendar ${crmSelected.size} follow-ups`
+                  : 'Agendar'}
             </button>
           </>
         }
       >
-        <div className="space-y-3">
-          <div>
-            <label className="label">Telefone <span className="text-status-failed">*</span></label>
-            <input
-              className="w-full"
-              placeholder="5511999999999"
-              value={createForm.phone}
-              onChange={e => setCreateForm(p => ({ ...p, phone: e.target.value }))}
-            />
-            <p className="text-[11px] text-ink-ghost mt-1">Apenas dígitos, com código do país (ex: 5511…)</p>
+        <div className="space-y-4">
+          {/* mode toggle */}
+          <div className="flex rounded-lg border border-line overflow-hidden text-sm">
+            <button
+              className={`flex-1 flex items-center justify-center gap-2 py-2 transition ${
+                createMode === 'manual' ? 'bg-accent text-[#0a0a0b] font-medium' : 'text-ink-muted hover:text-ink'
+              }`}
+              onClick={() => setCreateMode('manual')}
+            >
+              <User className="w-3.5 h-3.5" /> Manual
+            </button>
+            <button
+              className={`flex-1 flex items-center justify-center gap-2 py-2 transition border-l border-line ${
+                createMode === 'crm' ? 'bg-accent text-[#0a0a0b] font-medium' : 'text-ink-muted hover:text-ink'
+              }`}
+              onClick={() => setCreateMode('crm')}
+            >
+              <Users className="w-3.5 h-3.5" /> Do CRM
+            </button>
           </div>
-          <div>
-            <label className="label">Nome do contato</label>
-            <input
-              className="w-full"
-              placeholder="João Silva (opcional)"
-              value={createForm.contact_name}
-              onChange={e => setCreateForm(p => ({ ...p, contact_name: e.target.value }))}
-            />
-          </div>
+
+          {createMode === 'manual' ? (
+            <>
+              <div>
+                <label className="label">Telefone <span className="text-status-failed">*</span></label>
+                <input
+                  className="w-full"
+                  placeholder="5511999999999"
+                  value={createForm.phone}
+                  onChange={e => setCreateForm(p => ({ ...p, phone: e.target.value }))}
+                />
+                <p className="text-[11px] text-ink-ghost mt-1">Apenas dígitos, com código do país (ex: 5511…)</p>
+              </div>
+              <div>
+                <label className="label">Nome do contato</label>
+                <input
+                  className="w-full"
+                  placeholder="João Silva (opcional)"
+                  value={createForm.contact_name}
+                  onChange={e => setCreateForm(p => ({ ...p, contact_name: e.target.value }))}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              {/* funnel selector */}
+              <div>
+                <label className="label">Funil <span className="text-status-failed">*</span></label>
+                <select
+                  className="w-full"
+                  value={crmFunnelId}
+                  onChange={e => setCrmFunnelId(e.target.value)}
+                >
+                  <option value="">Selecione um funil…</option>
+                  {funnels.map(f => (
+                    <option key={f.id} value={f.id}>{f.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* stage selector */}
+              {crmFunnelId && (
+                <div>
+                  <label className="label">Etapa <span className="text-status-failed">*</span></label>
+                  <select
+                    className="w-full"
+                    value={crmStageId}
+                    onChange={e => setCrmStageId(e.target.value)}
+                  >
+                    <option value="">Selecione uma etapa…</option>
+                    {stages.map(s => (
+                      <option key={s.id} value={s.id}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* leads checklist */}
+              {crmStageId && (
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="label mb-0">Leads <span className="text-status-failed">*</span></label>
+                    {crmLeads.filter(l => l.whatsapp).length > 0 && (
+                      <button
+                        className="text-[11px] text-accent hover:underline"
+                        onClick={toggleAllLeads}
+                      >
+                        {crmSelected.size === crmLeads.filter(l => l.whatsapp).length
+                          ? 'Desmarcar todos'
+                          : 'Selecionar todos'}
+                      </button>
+                    )}
+                  </div>
+
+                  {crmLoading ? (
+                    <p className="text-sm text-ink-ghost py-3 text-center">Carregando leads…</p>
+                  ) : crmLeads.length === 0 ? (
+                    <p className="text-sm text-ink-ghost py-3 text-center">Nenhum lead nesta etapa.</p>
+                  ) : (
+                    <div className="border border-line rounded-lg overflow-hidden divide-y divide-line max-h-52 overflow-y-auto">
+                      {crmLeads.map(lead => {
+                        const hasPhone = !!lead.whatsapp
+                        const checked = crmSelected.has(lead.id)
+                        return (
+                          <label
+                            key={lead.id}
+                            className={`flex items-center gap-3 px-3 py-2.5 transition ${
+                              hasPhone ? 'cursor-pointer hover:bg-surface-hover' : 'opacity-40 cursor-not-allowed'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={!hasPhone}
+                              onChange={() => hasPhone && toggleLead(lead.id)}
+                              className="shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm text-ink truncate">{lead.full_name || '—'}</p>
+                              {lead.whatsapp
+                                ? <p className="text-[11px] text-ink-ghost font-mono">{lead.whatsapp}</p>
+                                : <p className="text-[11px] text-status-failed">Sem WhatsApp</p>
+                              }
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {crmSelected.size > 0 && (
+                    <p className="text-[11px] text-accent mt-1.5">{crmSelected.size} lead{crmSelected.size > 1 ? 's' : ''} selecionado{crmSelected.size > 1 ? 's' : ''}</p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* message + datetime — shared between modes */}
           <div>
             <label className="label">Mensagem <span className="text-status-failed">*</span></label>
             <textarea
