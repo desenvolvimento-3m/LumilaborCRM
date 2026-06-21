@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__claude_ai_Supabase__list_projects",
+      "mcp__claude_ai_Supabase__execute_sql",
+      "mcp__claude_ai_Supabase__apply_migration",
+      "Bash(node:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run:*)",
+      "mcp__claude_ai_n8n__get_sdk_reference",
+      "mcp__claude_ai_n8n__search_nodes",
+      "mcp__claude_ai_n8n__get_node_types",
+      "Bash(node_modules/.bin/vite build:*)",
+      "mcp__claude_ai_n8n__validate_workflow",
+      "mcp__claude_ai_n8n__create_workflow_from_code",
+      "mcp__claude_ai_n8n__archive_workflow",
+      "mcp__claude_ai_n8n__update_workflow",
+      "Bash(rtk git:*)",
+      "Bash(git commit:*)",
+      "Bash(pandoc:*)",
+      "mcp__claude_ai_Google_Drive__create_file",
+      "mcp__claude_ai_Google_Drive__download_file_content",
+      "Bash(git add:*)",
+      "Bash(git push:*)"
+    ]
+  }
+}
