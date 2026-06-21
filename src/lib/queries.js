@@ -34,6 +34,7 @@ export async function createGroup(payload) {
 }
 
 export async function updateGroup(id, payload) {
+  const account_id = await getAccountId()
   const { data, error } = await supabase
     .from('groups')
     .update({
@@ -43,6 +44,7 @@ export async function updateGroup(id, payload) {
       active: payload.active,
     })
     .eq('id', id)
+    .eq('account_id', account_id)
     .select()
     .single()
   if (error) throw error
@@ -50,12 +52,14 @@ export async function updateGroup(id, payload) {
 }
 
 export async function setGroupActive(id, active) {
-  const { error } = await supabase.from('groups').update({ active }).eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('groups').update({ active }).eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function deleteGroup(id) {
-  const { error } = await supabase.from('groups').delete().eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('groups').delete().eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
@@ -87,18 +91,22 @@ export async function listTasksForGroup(groupId) {
 /* ----------------------------- TASKS ----------------------------- */
 
 export async function listTasks() {
+  const accountId = await getAccountId()
   const { data, error } = await supabase
     .from('tasks_with_groups')
     .select('*')
+    .eq('account_id', accountId)
     .order('scheduled_at', { ascending: false })
   if (error) throw error
   return data
 }
 
 export async function listUpcomingTasks() {
+  const accountId = await getAccountId()
   const { data, error } = await supabase
     .from('upcoming_tasks')
     .select('*')
+    .eq('account_id', accountId)
     .order('scheduled_at', { ascending: true })
   if (error) throw error
   return data
@@ -179,8 +187,9 @@ export async function createTask(form, groupIds) {
 
 // Atualiza uma task pendente. Reescreve também os vínculos de grupos.
 export async function updateTask(taskId, form, groupIds) {
+  const account_id = await getAccountId()
   const payload = buildTaskPayload(form)
-  const { error } = await supabase.from('tasks').update(payload).eq('id', taskId)
+  const { error } = await supabase.from('tasks').update(payload).eq('id', taskId).eq('account_id', account_id)
   if (error) throw error
 
   if (groupIds) {
@@ -200,10 +209,12 @@ export async function updateTask(taskId, form, groupIds) {
 }
 
 export async function setTaskStatus(taskId, status, extra = {}) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('tasks')
     .update({ status, ...extra })
     .eq('id', taskId)
+    .eq('account_id', account_id)
   if (error) throw error
 }
 
@@ -211,11 +222,13 @@ export async function setTaskStatus(taskId, status, extra = {}) {
 // realmente em 'pending' e foi "claimed" com sucesso. Qualquer chamada
 // concorrente (segunda aba, duplo clique, etc.) receberá false e deve abortar.
 export async function claimTaskForSending(taskId) {
+  const account_id = await getAccountId()
   const { data, error } = await supabase
     .from('tasks')
     .update({ status: 'sending' })
     .eq('id', taskId)
     .eq('status', 'pending')
+    .eq('account_id', account_id)
     .select('id')
   if (error) throw error
   return (data?.length ?? 0) > 0
@@ -224,10 +237,12 @@ export async function claimTaskForSending(taskId) {
 // Reenviar uma task que falhou: volta para pending e zera os erros, inclusive
 // nos vínculos de grupo que falharam.
 export async function retryTask(taskId) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('tasks')
     .update({ status: 'pending', error_message: null })
     .eq('id', taskId)
+    .eq('account_id', account_id)
   if (error) throw error
 
   const { error: tgErr } = await supabase
@@ -240,7 +255,8 @@ export async function retryTask(taskId) {
 
 export async function deleteTask(taskId) {
   // task_groups são removidos automaticamente via CASCADE
-  const { error } = await supabase.from('tasks').delete().eq('id', taskId)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('tasks').delete().eq('id', taskId).eq('account_id', account_id)
   if (error) throw error
 }
 

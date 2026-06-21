@@ -67,11 +67,13 @@ export async function createCampaign(form) {
 }
 
 export async function updateCampaign(id, form) {
+  const account_id = await getAccountId()
   const payload = buildPayload(form)
   const { data, error } = await supabase
     .from('campaigns')
     .update(payload)
     .eq('id', id)
+    .eq('account_id', account_id)
     .select()
     .single()
   if (error) throw error
@@ -79,15 +81,18 @@ export async function updateCampaign(id, form) {
 }
 
 export async function setCampaignStatus(id, status, extra = {}) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('campaigns')
     .update({ status, ...extra })
     .eq('id', id)
+    .eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function deleteCampaign(id) {
-  const { error } = await supabase.from('campaigns').delete().eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('campaigns').delete().eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
@@ -116,10 +121,12 @@ export async function listContacts(campaignId) {
 }
 
 export async function updateContactStatus(id, status, extra = {}) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('campaign_contacts')
     .update({ status, ...extra })
     .eq('id', id)
+    .eq('account_id', account_id)
   if (error) throw error
 }
 
@@ -147,10 +154,12 @@ export async function createExecution(campaignId, triggeredBy = 'manual') {
 }
 
 export async function finishExecution(executionId, stats) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('campaign_executions')
     .update({ status: 'completed', completed_at: new Date().toISOString(), ...stats })
     .eq('id', executionId)
+    .eq('account_id', account_id)
   if (error) throw error
 }
 

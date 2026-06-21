@@ -52,10 +52,12 @@ export async function createPeople(rows) {
 }
 
 export async function updatePerson(id, form) {
+  const account_id = await getAccountId()
   const { data, error } = await supabase
     .from('crm_people')
     .update(buildPersonPayload(form))
     .eq('id', id)
+    .eq('account_id', account_id)
     .select()
     .single()
   if (error) throw error
@@ -63,7 +65,8 @@ export async function updatePerson(id, form) {
 }
 
 export async function deletePerson(id) {
-  const { error } = await supabase.from('crm_people').delete().eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('crm_people').delete().eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
@@ -94,10 +97,12 @@ export async function listFunnels() {
 }
 
 export async function getFunnel(id) {
+  const account_id = await getAccountId()
   const { data, error } = await supabase
     .from('crm_funnels')
     .select('*')
     .eq('id', id)
+    .eq('account_id', account_id)
     .single()
   if (error) throw error
   return data
@@ -133,6 +138,7 @@ export async function createFunnel(funnelData, stages) {
 }
 
 export async function updateFunnel(id, form) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('crm_funnels')
     .update({
@@ -141,11 +147,13 @@ export async function updateFunnel(id, form) {
       color: form.color || '#22c55e',
     })
     .eq('id', id)
+    .eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function deleteFunnel(id) {
-  const { error } = await supabase.from('crm_funnels').delete().eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('crm_funnels').delete().eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
@@ -173,19 +181,22 @@ export async function createStage(funnelId, name, color, position) {
 }
 
 export async function updateStage(id, updates) {
-  const { error } = await supabase.from('crm_funnel_stages').update(updates).eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('crm_funnel_stages').update(updates).eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function deleteStage(id) {
-  const { error } = await supabase.from('crm_funnel_stages').delete().eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('crm_funnel_stages').delete().eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function reorderStages(stages) {
+  const account_id = await getAccountId()
   await Promise.all(
     stages.map((s, i) =>
-      supabase.from('crm_funnel_stages').update({ position: i }).eq('id', s.id)
+      supabase.from('crm_funnel_stages').update({ position: i }).eq('id', s.id).eq('account_id', account_id)
     )
   )
 }
@@ -217,24 +228,28 @@ export async function addLeadToFunnel(funnelId, stageId, personId, position = 0)
 }
 
 export async function updateLead(id, updates) {
-  const { error } = await supabase.from('crm_funnel_leads').update(updates).eq('id', id)
+  const account_id = await getAccountId()
+  const { error } = await supabase.from('crm_funnel_leads').update(updates).eq('id', id).eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function removeLeadFromFunnel(funnelId, personId) {
+  const account_id = await getAccountId()
   const { error } = await supabase
     .from('crm_funnel_leads')
     .delete()
     .eq('funnel_id', funnelId)
     .eq('person_id', personId)
+    .eq('account_id', account_id)
   if (error) throw error
 }
 
 export async function persistLeadsOrder(leads) {
   if (!leads || leads.length === 0) return
+  const account_id = await getAccountId()
   await Promise.all(
     leads.map((l, i) =>
-      supabase.from('crm_funnel_leads').update({ position: i }).eq('id', l.id)
+      supabase.from('crm_funnel_leads').update({ position: i }).eq('id', l.id).eq('account_id', account_id)
     )
   )
 }
