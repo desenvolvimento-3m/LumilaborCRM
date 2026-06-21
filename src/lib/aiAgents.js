@@ -107,6 +107,25 @@ export async function listFollowups(agentId, { status = '' } = {}) {
   return data || []
 }
 
+export async function createFollowup(agentId, { phone, contact_name, message, scheduled_at }) {
+  const account_id = await getAccountId()
+  const { data, error } = await supabase
+    .from('ai_followups')
+    .insert({
+      agent_id: agentId,
+      account_id,
+      phone: phone.trim(),
+      contact_name: contact_name?.trim() || null,
+      message,
+      scheduled_at,
+      status: 'pending',
+    })
+    .select()
+    .single()
+  if (error) throw error
+  return data
+}
+
 export async function cancelFollowup(id) {
   const { error } = await supabase
     .from('ai_followups')

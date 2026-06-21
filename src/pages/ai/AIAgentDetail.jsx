@@ -1,12 +1,12 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { Bot, ArrowLeft, Copy, Check, Pencil, MessageSquare, Clock, User, Link as LinkIcon, X } from 'lucide-react'
+import { Bot, ArrowLeft, Copy, Check, Pencil, MessageSquare, Clock, User, Link as LinkIcon, X, Plus } from 'lucide-react'
 import { useAsync } from '../../hooks/useAsync'
 import { LoadingState, ErrorState } from '../../components/States'
 import { useToast } from '../../components/Toast'
 import {
   listAgents, listConversations, listFollowups,
-  cancelFollowup, updateFollowup, getWebhookUrl, listMessages,
+  cancelFollowup, updateFollowup, createFollowup, getWebhookUrl, listMessages,
 } from '../../lib/aiAgents'
 import AIAgentForm from './AIAgentForm'
 import Modal from '../../components/Modal'
@@ -371,14 +371,23 @@ function ConversationsTab({ agentId }) {
   )
 }
 
-/* ── Follow-ups tab (unchanged) ──────────────────────────────── */
+/* ── Follow-ups tab ──────────────────────────────────────────── */
+
+const EMPTY_CREATE = { phone: '', contact_name: '', message: '', scheduled_at: '' }
 
 function FollowupsTab({ agentId }) {
   const toast = useToast()
   const [statusFilter, setStatusFilter] = useState('')
+
+  // edit state
   const [editTarget, setEditTarget] = useState(null)
   const [editForm, setEditForm] = useState({ message: '', scheduled_at: '' })
   const [editBusy, setEditBusy] = useState(false)
+
+  // create state
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createForm, setCreateForm] = useState(EMPTY_CREATE)
+  const [createBusy, setCreateBusy] = useState(false)
 
   const load = useCallback(
     () => listFollowups(agentId, { status: statusFilter }),
@@ -421,6 +430,29 @@ function FollowupsTab({ agentId }) {
     }
   }
 
+  async function handleCreate() {
+    if (!createForm.phone.trim()) return toast.error('Telefone é obrigatório.')
+    if (!createForm.message.trim()) return toast.error('Mensagem é obrigatória.')
+    if (!createForm.scheduled_at) return toast.error('Data e hora são obrigatórias.')
+    setCreateBusy(true)
+    try {
+      await createFollowup(agentId, {
+        phone: createForm.phone,
+        contact_name: createForm.contact_name,
+        message: createForm.message,
+        scheduled_at: new Date(createForm.scheduled_at).toISOString(),
+      })
+      toast.success('Follow-up agendado.')
+      setCreateOpen(false)
+      setCreateForm(EMPTY_CREATE)
+      fus.refetch()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setCreateBusy(false)
+    }
+  }
+
   function fmt(ts) {
     if (!ts) return '—'
     return new Date(ts).toLocaleString('pt-BR', {
@@ -438,20 +470,28 @@ function FollowupsTab({ agentId }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2 flex-wrap">
-        {STATUS_FILTERS.map(f => (
-          <button
-            key={f.value}
-            onClick={() => setStatusFilter(f.value)}
-            className={`text-xs px-3 py-1.5 rounded-full border transition ${
-              statusFilter === f.value
-                ? 'bg-accent text-[#0a0a0b] border-accent font-medium'
-                : 'border-line text-ink-muted hover:text-ink'
-            }`}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex gap-2 flex-wrap">
+          {STATUS_FILTERS.map(f => (
+            <button
+              key={f.value}
+              onClick={() => setStatusFilter(f.value)}
+              className={`text-xs px-3 py-1.5 rounded-full border transition ${
+                statusFilter === f.value
+                  ? 'bg-accent text-[#0a0a0b] border-accent font-medium'
+                  : 'border-line text-ink-muted hover:text-ink'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="btn-primary text-xs shrink-0"
+          onClick={() => setCreateOpen(true)}
+        >
+          <Plus className="w-3.5 h-3.5" /> Agendar follow-up
+        </button>
       </div>
 
       {fus.loading ? <LoadingState /> : fus.error ? <ErrorState error={fus.error} onRetry={fus.refetch} /> : (
@@ -513,6 +553,66 @@ function FollowupsTab({ agentId }) {
         </>
       )}
 
+      {/* Modal: criar follow-up manual */}
+      <Modal
+        open={createOpen}
+        onClose={createBusy ? undefined : () => { setCreateOpen(false); setCreateForm(EMPTY_CREATE) }}
+        size="sm"
+        title="Agendar follow-up"
+        footer={
+          <>
+            <button className="btn-secondary" onClick={() => { setCreateOpen(false); setCreateForm(EMPTY_CREATE) }} disabled={createBusy}>
+              Cancelar
+            </button>
+            <button className="btn-primary" onClick={handleCreate} disabled={createBusy}>
+              {createBusy ? 'Agendando…' : 'Agendar'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="label">Telefone <span className="text-status-failed">*</span></label>
+            <input
+              className="w-full"
+              placeholder="5511999999999"
+              value={createForm.phone}
+              onChange={e => setCreateForm(p => ({ ...p, phone: e.target.value }))}
+            />
+            <p className="text-[11px] text-ink-ghost mt-1">Apenas dígitos, com código do país (ex: 5511…)</p>
+          </div>
+          <div>
+            <label className="label">Nome do contato</label>
+            <input
+              className="w-full"
+              placeholder="João Silva (opcional)"
+              value={createForm.contact_name}
+              onChange={e => setCreateForm(p => ({ ...p, contact_name: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label">Mensagem <span className="text-status-failed">*</span></label>
+            <textarea
+              className="w-full resize-y"
+              rows={4}
+              placeholder="Olá! Passando para dar um retorno…"
+              value={createForm.message}
+              onChange={e => setCreateForm(p => ({ ...p, message: e.target.value }))}
+            />
+          </div>
+          <div>
+            <label className="label">Data e hora <span className="text-status-failed">*</span></label>
+            <input
+              type="datetime-local"
+              className="w-full"
+              value={createForm.scheduled_at}
+              onChange={e => setCreateForm(p => ({ ...p, scheduled_at: e.target.value }))}
+            />
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal: editar follow-up */}
       <Modal
         open={Boolean(editTarget)}
         onClose={editBusy ? undefined : () => setEditTarget(null)}
