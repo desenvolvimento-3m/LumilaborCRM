@@ -97,6 +97,17 @@ export async function listFunnels() {
 }
 
 export async function getFunnel(id) {
+  const account_id = await getAccountId()
+  // Try as owner first
+  const { data: owned, error: ownErr } = await supabase
+    .from('crm_funnels')
+    .select('*')
+    .eq('id', id)
+    .eq('account_id', account_id)
+    .maybeSingle()
+  if (ownErr) throw ownErr
+  if (owned) return owned
+  // Fallback for shared viewers (requires RLS policy allowing access via shares)
   const { data, error } = await supabase
     .from('crm_funnels')
     .select('*')
