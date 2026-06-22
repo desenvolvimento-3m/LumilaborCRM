@@ -398,7 +398,7 @@ export default function Tasks() {
 function FilterSelect({ value, onChange, options }) {
   return (
     <select
-      className="text-sm !py-1.5 cursor-pointer"
+      className="text-sm !py-1.5 cursor-pointer w-full sm:w-auto"
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >

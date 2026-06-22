@@ -279,8 +279,7 @@ function ConversationsTab({ agentId }) {
 
   return (
     <div
-      className="flex gap-3"
-      style={{ height: 'clamp(480px, calc(100vh - 250px), 820px)' }}
+      className="flex gap-3 min-h-[400px] h-[calc(100dvh-16rem)] sm:h-[calc(100dvh-14rem)] max-h-[820px]"
     >
       {/* ── Left: conversation list ──────────────────────── */}
       <div className={`

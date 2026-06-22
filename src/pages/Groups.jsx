@@ -105,7 +105,7 @@ export default function Groups() {
       />
 
       {!loading && !error && groups?.length > 0 && (
-        <div className="relative mb-4 max-w-sm">
+        <div className="relative mb-4 w-full max-w-sm">
           <Search className="w-4 h-4 text-ink-ghost absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             className="w-full !pl-9"

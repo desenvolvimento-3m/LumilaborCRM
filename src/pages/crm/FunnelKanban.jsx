@@ -96,7 +96,7 @@ function KanbanColumn({ stage, leads, onLeadClick, onAddClick, isOver: forceIsOv
   const highlighted = isOver || forceIsOver
 
   return (
-    <div className="flex flex-col shrink-0" style={{ width: 272 }}>
+    <div className="flex flex-col shrink-0 w-[272px]">
       {/* Column header */}
       <div className="flex items-center gap-2 px-1 pb-2">
         <span
@@ -115,7 +115,7 @@ function KanbanColumn({ stage, leads, onLeadClick, onAddClick, isOver: forceIsOv
             ? 'bg-accent/5 ring-2 ring-accent/30'
             : 'bg-surface-raised'
         } overflow-y-auto`}
-        style={{ maxHeight: 'calc(100vh - 300px)' }}
+        style={{ maxHeight: 'calc(100dvh - 220px)' }}
       >
         <SortableContext items={leads.map(l => l.id)} strategy={verticalListSortingStrategy}>
           {leads.map(lead => (
@@ -523,25 +523,25 @@ export default function FunnelKanban() {
             <p className="text-xs text-ink-faint truncate">{funnel.description}</p>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2">
           <span className="text-xs text-ink-ghost">{totalLeads} lead(s)</span>
           <button
             className="btn-ghost !px-2.5 !py-1.5 text-xs"
             onClick={() => setStagesOpen(true)}
           >
-            <Settings2 className="w-3.5 h-3.5" /> Etapas
+            <Settings2 className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Etapas</span>
           </button>
           <button
             className="btn-secondary !px-2.5 !py-1.5 text-xs"
             onClick={() => setEditFunnelOpen(true)}
           >
-            Editar funil
+            <span className="hidden sm:inline">Editar funil</span>
           </button>
           <button
             className="btn-primary !px-2.5 !py-1.5 text-xs"
             onClick={() => setAddLeadStage(stages[0] || null)}
           >
-            <Plus className="w-3.5 h-3.5" /> Adicionar pessoa
+            <Plus className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Adicionar pessoa</span>
           </button>
         </div>
       </div>

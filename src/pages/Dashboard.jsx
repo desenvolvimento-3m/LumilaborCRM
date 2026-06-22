@@ -97,7 +97,7 @@ export default function Dashboard() {
             />
           </div>
 
-          <div className="grid lg:grid-cols-3 gap-6">
+          <div className="grid lg:grid-cols-3 gap-4 lg:gap-6">
             {/* Timeline */}
             <section className="lg:col-span-2">
               <div className="flex items-center justify-between mb-3">
@@ -121,7 +121,7 @@ export default function Dashboard() {
               ) : (
                 <ol className="relative border-l border-line ml-2 space-y-4">
                   {upcoming.data.slice(0, 8).map((t) => (
-                    <li key={t.id} className="ml-5">
+                    <li key={t.id} className="ml-4 sm:ml-5">
                       <span className="absolute -left-[6.5px] mt-1.5 w-3 h-3 rounded-full bg-accent ring-4 ring-base" />
                       <div className="card p-3.5 hover:border-line transition">
                         <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -179,14 +179,14 @@ const TONES = {
 
 function StatCard({ icon: Icon, label, value, tone, to }) {
   const inner = (
-    <div className="card p-4 hover:border-line transition group">
+    <div className="card p-3 sm:p-4 hover:border-line transition group">
       <div className="flex items-center justify-between">
         <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${TONES[tone]}`}>
           <Icon className="w-4 h-4" />
         </div>
         <ArrowRight className="w-4 h-4 text-ink-ghost opacity-0 group-hover:opacity-100 transition" />
       </div>
-      <p className="text-2xl font-semibold text-ink mt-3 tabular-nums">{value}</p>
+      <p className="text-xl sm:text-2xl font-semibold text-ink mt-3 tabular-nums">{value}</p>
       <p className="text-xs text-ink-faint mt-0.5">{label}</p>
     </div>
   )

@@ -41,9 +41,9 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
             <X className="w-4 h-4" />
           </button>
         </header>
-        <div className="px-5 py-4 max-h-[70vh] overflow-y-auto">{children}</div>
+        <div className="px-5 py-4 max-h-[60vh] sm:max-h-[70vh] overflow-y-auto">{children}</div>
         {footer && (
-          <footer className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-line bg-surface-raised/40 rounded-b-xl">
+          <footer className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 px-5 py-3.5 border-t border-line bg-surface-raised/40 rounded-b-xl [&>*]:w-full [&>*]:sm:w-auto">
             {footer}
           </footer>
         )}
