@@ -16,12 +16,18 @@ export function AuthProvider({ children }) {
       return
     }
     setUser(authUser)
-    try {
-      const profile = await getProfile(authUser.id)
-      setAccount(profile)
-    } catch {
-      setAccount(null)
+    // Retry up to 3x with 1s delay — accounts row may not exist yet right after email confirmation
+    let profile = null
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        profile = await getProfile(authUser.id)
+        if (profile) break
+      } catch {
+        // ignore, retry below
+      }
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 1000))
     }
+    setAccount(profile)
   }
 
   useEffect(() => {
@@ -32,7 +38,8 @@ export function AuthProvider({ children }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      loadAccount(session?.user ?? null)
+      setLoading(true)
+      loadAccount(session?.user ?? null).finally(() => setLoading(false))
     })
 
     return () => subscription.unsubscribe()

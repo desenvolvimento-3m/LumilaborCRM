@@ -28,7 +28,7 @@ export async function getProfile(userId) {
     .from('accounts')
     .select('*')
     .eq('id', userId)
-    .single()
+    .maybeSingle()
   if (error) throw error
   return data
 }
