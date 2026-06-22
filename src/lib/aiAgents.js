@@ -88,7 +88,21 @@ export async function listConversations(agentId, { search = '' } = {}) {
 
   const { data, error } = await q
   if (error) throw error
-  return data || []
+
+  const convs = data || []
+
+  // Cross-reference phones with CRM people to show registered name
+  const phones = convs.map(c => c.phone).filter(Boolean)
+  if (phones.length > 0) {
+    const { data: people } = await supabase
+      .from('crm_people')
+      .select('full_name, whatsapp')
+      .in('whatsapp', phones)
+    const nameByPhone = Object.fromEntries((people || []).map(p => [p.whatsapp, p.full_name]))
+    return convs.map(c => ({ ...c, crm_name: nameByPhone[c.phone] || null }))
+  }
+
+  return convs
 }
 
 /* ── Follow-ups ─────────────────────────────────────────────── */

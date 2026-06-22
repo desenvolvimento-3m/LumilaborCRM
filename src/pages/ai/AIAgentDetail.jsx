@@ -172,14 +172,19 @@ function MessagesPanel({ conv, onBack }) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-semibold text-ink truncate">
-              {conv.contact_name || conv.phone}
+              {conv.contact_name || conv.crm_name || conv.phone}
             </span>
+            {conv.crm_name && !conv.contact_name && (
+              <span className="chip text-[10px] text-accent bg-accent-soft shrink-0">CRM</span>
+            )}
             <span className={`chip text-[11px] shrink-0 ${s.cls}`}>{s.label}</span>
           </div>
-          {conv.contact_name
-            ? <p className="text-xs text-ink-ghost font-mono">{conv.phone}</p>
-            : null
-          }
+          <div className="flex items-center gap-1.5">
+            <p className="text-xs text-ink-ghost font-mono">{conv.phone}</p>
+            {conv.crm_name && conv.contact_name && conv.crm_name !== conv.contact_name && (
+              <span className="text-xs text-ink-ghost">· {conv.crm_name}</span>
+            )}
+          </div>
         </div>
         <span className="text-[11px] text-ink-ghost shrink-0 hidden sm:block">
           {conv.messages_count} msg
@@ -325,16 +330,24 @@ function ConversationsTab({ agentId }) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-1 mb-0.5">
-                      <span className="text-sm font-medium text-ink truncate leading-tight">
-                        {conv.contact_name || conv.phone}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-sm font-medium text-ink truncate leading-tight">
+                          {conv.contact_name || conv.crm_name || conv.phone}
+                        </span>
+                        {conv.crm_name && !conv.contact_name && (
+                          <span className="chip text-[10px] text-accent bg-accent-soft shrink-0">CRM</span>
+                        )}
+                      </div>
                       <span className="text-[10px] text-ink-ghost shrink-0 mt-0.5">
                         {fmt(conv.last_message_at)}
                       </span>
                     </div>
-                    {conv.contact_name && (
-                      <p className="text-[11px] text-ink-ghost font-mono mb-0.5">{conv.phone}</p>
-                    )}
+                    <p className="text-[11px] text-ink-ghost font-mono mb-0.5">
+                      {conv.phone}
+                      {conv.crm_name && conv.contact_name && conv.crm_name !== conv.contact_name && (
+                        <span className="not-italic font-sans text-ink-ghost ml-1.5">· {conv.crm_name}</span>
+                      )}
+                    </p>
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs text-ink-muted truncate flex-1">
                         {conv.last_message_preview || <span className="text-ink-ghost">Sem mensagens</span>}
