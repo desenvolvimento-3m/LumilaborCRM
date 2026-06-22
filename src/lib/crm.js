@@ -97,14 +97,13 @@ export async function listFunnels() {
 }
 
 export async function getFunnel(id) {
-  const account_id = await getAccountId()
   const { data, error } = await supabase
     .from('crm_funnels')
     .select('*')
     .eq('id', id)
-    .eq('account_id', account_id)
-    .single()
+    .maybeSingle()
   if (error) throw error
+  if (!data) throw new Error('Funil não encontrado.')
   return data
 }
 
