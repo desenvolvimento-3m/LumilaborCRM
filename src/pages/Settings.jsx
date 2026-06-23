@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Key, Plus, Pencil, Trash2, CheckCircle2, AlertCircle, Loader2, X, Save } from 'lucide-react'
+import { Key, Plus, Pencil, Trash2, CheckCircle2, AlertCircle, Loader2, X, Save, Zap } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { useToast } from '../components/Toast'
+import CreateInstanceModal from './CreateInstanceModal'
 import {
   getInstances,
   addInstance,
@@ -152,6 +153,7 @@ export default function Settings() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [confirmDelete, setConfirmDelete] = useState(null)
+  const [showCreateModal, setShowCreateModal] = useState(false)
 
   useEffect(() => {
     migrateFromLocalStorage().then(() => refresh())
@@ -224,10 +226,16 @@ export default function Settings() {
               </div>
             </div>
             {!showAddForm && (
-              <button className="btn-secondary !py-1.5 !px-3 text-xs" onClick={() => setShowAddForm(true)}>
-                <Plus className="w-3.5 h-3.5" />
-                Adicionar
-              </button>
+              <div className="flex items-center gap-2">
+                <button className="btn-secondary !py-1.5 !px-3 text-xs" onClick={() => setShowCreateModal(true)}>
+                  <Zap className="w-3.5 h-3.5" />
+                  Criar via API
+                </button>
+                <button className="btn-secondary !py-1.5 !px-3 text-xs" onClick={() => setShowAddForm(true)}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Adicionar
+                </button>
+              </div>
             )}
           </div>
 
@@ -297,6 +305,13 @@ export default function Settings() {
           )}
         </div>
       </div>
+
+      <CreateInstanceModal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onCreated={refresh}
+        existingInstances={instances}
+      />
 
       {/* Delete confirm */}
       {confirmDelete && (

@@ -129,6 +129,28 @@ async function apiFetch(url, opts = {}) {
   return res.json()
 }
 
+/* ── Create instance via API ─────────────────────────────────── */
+
+export async function createRemoteInstance({ baseUrl: rawUrl, apiKey, instanceName }) {
+  const base = rawUrl.replace(/\/$/, '')
+  const url = `${base}/instance/create`
+  return apiFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: apiKey },
+    body: JSON.stringify({ instanceName }),
+  })
+}
+
+/* ── Connection state check ──────────────────────────────────── */
+
+export async function checkConnectionState({ baseUrl: rawUrl, apiKey, instanceName }) {
+  const base = rawUrl.replace(/\/$/, '')
+  const url = `${base}/instance/connectionState/${instanceName}`
+  return apiFetch(url, {
+    headers: { 'Content-Type': 'application/json', apikey: apiKey },
+  })
+}
+
 /* ── Group fetch ─────────────────────────────────────────────── */
 
 export async function fetchEvolutionGroups(instanceId) {
