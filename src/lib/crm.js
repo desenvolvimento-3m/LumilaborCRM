@@ -27,9 +27,29 @@ export async function listPeople(search = '') {
     const t = search.trim()
     q = q.or(`full_name.ilike.%${t}%,whatsapp.ilike.%${t}%,email.ilike.%${t}%`)
   }
-  const { data, error } = await q
+  const { data: owned, error } = await q
   if (error) throw error
-  return data
+
+  // Shared contacts
+  const { data: shares } = await supabase
+    .from('shares')
+    .select('owner_id')
+    .eq('resource', 'people')
+    .eq('shared_with', accountId)
+  if (shares && shares.length > 0) {
+    const ownerIds = [...new Set(shares.map(s => s.owner_id))]
+    let sq = supabase.from('crm_people').select('*').in('account_id', ownerIds).order('full_name')
+    if (search.trim()) {
+      const t = search.trim()
+      sq = sq.or(`full_name.ilike.%${t}%,whatsapp.ilike.%${t}%,email.ilike.%${t}%`)
+    }
+    const { data: sharedPeople } = await sq
+    if (sharedPeople) {
+      const ownedIds = new Set(owned.map(p => p.id))
+      return [...owned, ...sharedPeople.filter(p => !ownedIds.has(p.id))]
+    }
+  }
+  return owned
 }
 
 export async function createPerson(form) {
@@ -87,13 +107,33 @@ export async function getPersonFunnels(personId) {
 
 export async function listFunnels() {
   const accountId = await getAccountId()
-  const { data, error } = await supabase
+  // Owned funnels
+  const { data: owned, error } = await supabase
     .from('crm_funnels_summary')
     .select('*')
     .eq('account_id', accountId)
     .order('created_at', { ascending: false })
   if (error) throw error
-  return data
+
+  // Shared funnels
+  const { data: shares } = await supabase
+    .from('shares')
+    .select('resource_id')
+    .eq('resource', 'funnel')
+    .eq('shared_with', accountId)
+  if (shares && shares.length > 0) {
+    const ownedIds = new Set(owned.map(f => f.id))
+    const sharedIds = shares.map(s => s.resource_id).filter(id => !ownedIds.has(id))
+    if (sharedIds.length > 0) {
+      const { data: sharedFunnels } = await supabase
+        .from('crm_funnels_summary')
+        .select('*')
+        .in('id', sharedIds)
+        .order('created_at', { ascending: false })
+      if (sharedFunnels) return [...owned, ...sharedFunnels]
+    }
+  }
+  return owned
 }
 
 export async function getFunnel(id) {
@@ -214,12 +254,10 @@ export async function reorderStages(stages) {
 /* ── Kanban / Leads ─────────────────────────────────────── */
 
 export async function loadKanban(funnelId) {
-  const accountId = await getAccountId()
   const { data, error } = await supabase
     .from('crm_leads_full')
     .select('*')
     .eq('funnel_id', funnelId)
-    .eq('account_id', accountId)
     .order('stage_position', { ascending: true })
     .order('position', { ascending: true })
   if (error) throw error
@@ -227,10 +265,16 @@ export async function loadKanban(funnelId) {
 }
 
 export async function addLeadToFunnel(funnelId, stageId, personId, position = 0) {
-  const account_id = await getAccountId()
+  // Use funnel owner's account_id so shared editors insert under correct owner
+  const { data: funnel, error: fErr } = await supabase
+    .from('crm_funnels')
+    .select('account_id')
+    .eq('id', funnelId)
+    .single()
+  if (fErr) throw fErr
   const { data, error } = await supabase
     .from('crm_funnel_leads')
-    .insert({ funnel_id: funnelId, stage_id: stageId, person_id: personId, account_id, position })
+    .insert({ funnel_id: funnelId, stage_id: stageId, person_id: personId, account_id: funnel.account_id, position })
     .select()
     .single()
   if (error) throw error
@@ -238,8 +282,7 @@ export async function addLeadToFunnel(funnelId, stageId, personId, position = 0)
 }
 
 export async function updateLead(id, updates) {
-  const account_id = await getAccountId()
-  const { error } = await supabase.from('crm_funnel_leads').update(updates).eq('id', id).eq('account_id', account_id)
+  const { error } = await supabase.from('crm_funnel_leads').update(updates).eq('id', id)
   if (error) throw error
 }
 
@@ -256,10 +299,9 @@ export async function removeLeadFromFunnel(funnelId, personId) {
 
 export async function persistLeadsOrder(leads) {
   if (!leads || leads.length === 0) return
-  const account_id = await getAccountId()
   await Promise.all(
     leads.map((l, i) =>
-      supabase.from('crm_funnel_leads').update({ position: i }).eq('id', l.id).eq('account_id', account_id)
+      supabase.from('crm_funnel_leads').update({ position: i }).eq('id', l.id)
     )
   )
 }
