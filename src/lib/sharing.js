@@ -52,10 +52,13 @@ export async function listReceivedAccess() {
 // Revoga um share (e opcionalmente marca o convite como declined)
 export async function revokeShare(shareId, inviteId = null) {
   const owner_id = await getAccountId()
-  const { error } = await supabase.from('shares').delete().eq('id', shareId).eq('owner_id', owner_id)
-  if (error) throw error
+  if (shareId) {
+    const { error } = await supabase.from('shares').delete().eq('id', shareId).eq('owner_id', owner_id)
+    if (error) throw error
+  }
   if (inviteId) {
-    await supabase.from('invites').update({ status: 'declined' }).eq('id', inviteId).eq('owner_id', owner_id)
+    const { error } = await supabase.from('invites').update({ status: 'declined' }).eq('id', inviteId).eq('owner_id', owner_id)
+    if (error) throw error
   }
 }
 
