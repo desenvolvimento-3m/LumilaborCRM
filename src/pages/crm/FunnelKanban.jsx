@@ -429,38 +429,27 @@ export default function FunnelKanban() {
     snapshotRef.current = null
 
     const currCols = columnsRef.current
-    const srcStageId = findCardStage(active.id)
 
-    if (!srcStageId) return
-
-    const overType = over.data.current?.type
-    const dstStageId = overType === 'column'
-      ? over.id
-      : (over.data.current?.stageId || findCardStage(over.id))
-
-    if (!dstStageId) return
-
-    if (srcStageId === dstStageId && overType !== 'column') {
-      // Same-column sort
-      const cards = currCols[srcStageId] || []
-      const oldIdx = cards.findIndex(l => l.id === active.id)
-      const newIdx = cards.findIndex(l => l.id === over.id)
-
-      if (oldIdx !== -1 && newIdx !== -1 && oldIdx !== newIdx) {
-        const newOrder = arrayMove(cards, oldIdx, newIdx)
-        setColumns(prev => ({ ...prev, [srcStageId]: newOrder }))
-        persistLeadsOrder(newOrder).catch(() => toast.error('Erro ao salvar ordem.'))
-      } else {
-        persistLeadsOrder(cards).catch(() => {})
+    // Use snapshot to find original stage (handleDragOver already moved card)
+    let originalStageId = null
+    if (snapshot) {
+      for (const [sid, leads] of Object.entries(snapshot)) {
+        if (leads.some(l => l.id === active.id)) { originalStageId = sid; break }
       }
-    } else if (srcStageId !== dstStageId) {
-      // Cross-column: already updated by onDragOver, persist
-      const dstLeads = currCols[dstStageId] || []
-      const srcLeads = currCols[srcStageId] || []
+    }
+    const currentStageId = findCardStage(active.id)
+    if (!currentStageId) return
+
+    const isCrossColumn = originalStageId && originalStageId !== currentStageId
+
+    if (isCrossColumn) {
+      // Cross-column move: persist stage_id change + order in both columns
+      const dstLeads = currCols[currentStageId] || []
+      const srcLeads = currCols[originalStageId] || []
       const movedIdx = dstLeads.findIndex(l => l.id === active.id)
 
       updateLead(active.id, {
-        stage_id: dstStageId,
+        stage_id: currentStageId,
         position: movedIdx >= 0 ? movedIdx : 0,
       }).catch(err => {
         toast.error('Erro ao mover lead: ' + err.message)
@@ -468,6 +457,17 @@ export default function FunnelKanban() {
       })
       persistLeadsOrder(srcLeads).catch(() => {})
       persistLeadsOrder(dstLeads).catch(() => {})
+    } else {
+      // Same-column sort
+      const cards = currCols[currentStageId] || []
+      const oldIdx = cards.findIndex(l => l.id === active.id)
+      const newIdx = cards.findIndex(l => l.id === over.id)
+
+      if (oldIdx !== -1 && newIdx !== -1 && oldIdx !== newIdx) {
+        const newOrder = arrayMove(cards, oldIdx, newIdx)
+        setColumns(prev => ({ ...prev, [currentStageId]: newOrder }))
+        persistLeadsOrder(newOrder).catch(() => toast.error('Erro ao salvar ordem.'))
+      }
     }
   }
 
