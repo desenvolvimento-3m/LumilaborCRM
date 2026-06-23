@@ -118,12 +118,12 @@ export async function listFunnels() {
   // Shared funnels
   const { data: shares } = await supabase
     .from('shares')
-    .select('resource_id')
+    .select('funnel_id')
     .eq('resource', 'funnel')
     .eq('shared_with', accountId)
   if (shares && shares.length > 0) {
     const ownedIds = new Set(owned.map(f => f.id))
-    const sharedIds = shares.map(s => s.resource_id).filter(id => !ownedIds.has(id))
+    const sharedIds = shares.map(s => s.funnel_id).filter(id => id && !ownedIds.has(id))
     if (sharedIds.length > 0) {
       const { data: sharedFunnels } = await supabase
         .from('crm_funnels_summary')
