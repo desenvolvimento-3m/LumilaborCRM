@@ -37,7 +37,9 @@ export function AuthProvider({ children }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Token refresh on tab focus doesn't need full reload
+      if (event === 'TOKEN_REFRESHED') return
       setLoading(true)
       loadAccount(session?.user ?? null).finally(() => setLoading(false))
     })
