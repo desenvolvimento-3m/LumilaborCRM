@@ -168,6 +168,46 @@ export async function listMessages(conversationId) {
   return data || []
 }
 
+/* ── Dashboard stats ───────────────────────────────────────── */
+
+export async function getDailyConversationStats() {
+  const accountId = await getAccountId()
+  const todayStart = new Date()
+  todayStart.setHours(0, 0, 0, 0)
+  const iso = todayStart.toISOString()
+
+  // All agents for this account
+  const { data: agents, error: aErr } = await supabase
+    .from('ai_agents')
+    .select('id, name')
+    .eq('account_id', accountId)
+  if (aErr) throw aErr
+  if (!agents?.length) return { conversations: [], newContacts: 0, totalMessages: 0, escalated: 0 }
+
+  const agentIds = agents.map(a => a.id)
+  const agentMap = Object.fromEntries(agents.map(a => [a.id, a.name]))
+
+  const { data: convs, error: cErr } = await supabase
+    .from('ai_conversations')
+    .select('*')
+    .in('agent_id', agentIds)
+    .gte('created_at', iso)
+    .order('last_message_at', { ascending: false, nullsFirst: false })
+  if (cErr) throw cErr
+
+  const conversations = (convs || []).map(c => ({
+    ...c,
+    agent_name: agentMap[c.agent_id] || '—',
+  }))
+
+  return {
+    conversations,
+    newContacts: conversations.filter(c => c.is_new_contact).length,
+    totalMessages: conversations.reduce((s, c) => s + (c.message_count || 0), 0),
+    escalated: conversations.filter(c => c.status === 'escalated').length,
+  }
+}
+
 /* ── Helpers ────────────────────────────────────────────────── */
 
 export function getWebhookUrl(agent) {
