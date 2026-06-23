@@ -46,7 +46,7 @@ export async function listPeople(search = '') {
     const { data: sharedPeople } = await sq
     if (sharedPeople) {
       const ownedIds = new Set(owned.map(p => p.id))
-      return [...owned, ...sharedPeople.filter(p => !ownedIds.has(p.id))]
+      return [...owned, ...sharedPeople.filter(p => !ownedIds.has(p.id)).map(p => ({ ...p, _shared: true }))]
     }
   }
   return owned
@@ -130,7 +130,7 @@ export async function listFunnels() {
         .select('*')
         .in('id', sharedIds)
         .order('created_at', { ascending: false })
-      if (sharedFunnels) return [...owned, ...sharedFunnels]
+      if (sharedFunnels) return [...owned, ...sharedFunnels.map(f => ({ ...f, _shared: true }))]
     }
   }
   return owned

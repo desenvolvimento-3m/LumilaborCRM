@@ -112,7 +112,7 @@ export default function Funnels() {
 function FunnelCard({ funnel: f, onClick, onEdit, onDelete, onShare }) {
   return (
     <div
-      className="card p-4 flex flex-col gap-4 cursor-pointer hover:border-line transition group"
+      className={`card p-4 flex flex-col gap-4 cursor-pointer hover:border-line transition group ${f._shared ? 'ring-1 ring-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.15)]' : ''}`}
       onClick={onClick}
     >
       {/* Header */}

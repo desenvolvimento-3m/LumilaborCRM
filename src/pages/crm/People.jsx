@@ -190,7 +190,7 @@ export default function People() {
                   filtered.map(p => (
                     <tr
                       key={p.id}
-                      className="hover:bg-surface-hover cursor-pointer transition"
+                      className={`hover:bg-surface-hover cursor-pointer transition ${p._shared ? 'shadow-[inset_3px_0_0_rgba(59,130,246,0.4)]' : ''}`}
                       onClick={() => openDetail(p)}
                     >
                       <td className="px-4 py-3">
