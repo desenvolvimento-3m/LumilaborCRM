@@ -12,6 +12,7 @@ import Signup from './pages/Signup'
 import Profile from './pages/Profile'
 import Admin from './pages/Admin'
 import Campaigns from './pages/Campaigns'
+import Followups from './pages/Followups'
 import People from './pages/crm/People'
 import Funnels from './pages/crm/Funnels'
 import FunnelKanban from './pages/crm/FunnelKanban'
@@ -71,6 +72,7 @@ function AppRoutes() {
                 <Route path="/calendar" element={<Calendar />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="/campaigns" element={<Campaigns />} />
+                <Route path="/followups" element={<Followups />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
                 <Route path="/crm/people" element={<People />} />

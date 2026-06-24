@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Users, Send, CalendarDays, MessageCircle, Settings, ShieldCheck, LogOut, UserCircle, Megaphone, UserCheck, Layers, Bot, Menu, X } from 'lucide-react'
+import { LayoutDashboard, Users, Send, CalendarDays, MessageCircle, Settings, ShieldCheck, LogOut, UserCircle, Megaphone, UserCheck, Layers, Bot, Menu, X, Clock } from 'lucide-react'
 import { isConfigured } from '../lib/supabase'
 import { signOut } from '../lib/auth'
 import { useAuth } from '../contexts/AuthContext'
@@ -10,6 +10,7 @@ const NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/tasks', label: 'Disparos', icon: Send },
   { to: '/campaigns', label: 'Campanhas', icon: Megaphone },
+  { to: '/followups', label: 'Follow-ups', icon: Clock },
   { to: '/groups', label: 'Grupos', icon: Users },
   { to: '/calendar', label: 'Calendário', icon: CalendarDays },
   { to: '/settings', label: 'Configurações', icon: Settings },
