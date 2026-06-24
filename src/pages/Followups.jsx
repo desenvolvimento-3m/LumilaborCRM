@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { Clock, Plus, Pencil, X, User, Users, Bot } from 'lucide-react'
+import { Clock, Plus, Pencil, X, User, Users, Bot, Send, Ban, AlertTriangle, Phone } from 'lucide-react'
 import { useAsync } from '../hooks/useAsync'
 import { LoadingState, ErrorState } from '../components/States'
 import { PageHeader } from '../components/PageHeader'
@@ -12,10 +12,10 @@ import { listFunnels, listStages, loadKanban, listPeople } from '../lib/crm'
 const EMPTY_CREATE = { phone: '', contact_name: '', message: '', scheduled_at: '', evolution_instance_id: '' }
 
 const STATUS_FU = {
-  pending:   { label: 'Pendente',   cls: 'text-accent bg-accent-soft' },
-  sent:      { label: 'Enviado',    cls: 'text-ink-ghost bg-surface-raised' },
-  cancelled: { label: 'Cancelado',  cls: 'text-ink-ghost bg-surface-raised line-through' },
-  failed:    { label: 'Falhou',     cls: 'text-status-failed bg-status-failed/10' },
+  pending:   { label: 'Pendente',  cls: 'text-accent bg-accent-soft',              icon: Clock,           border: 'border-accent/20',    indicator: 'bg-accent' },
+  sent:      { label: 'Enviado',   cls: 'text-emerald-400 bg-emerald-500/10',      icon: Send,            border: 'border-emerald-500/20', indicator: 'bg-emerald-500' },
+  cancelled: { label: 'Cancelado', cls: 'text-ink-ghost bg-surface-raised',         icon: Ban,             border: 'border-line',          indicator: 'bg-ink-ghost' },
+  failed:    { label: 'Falhou',    cls: 'text-status-failed bg-status-failed/10',   icon: AlertTriangle,   border: 'border-status-failed/20', indicator: 'bg-status-failed' },
 }
 
 const STATUS_FILTERS = [
@@ -318,56 +318,109 @@ export default function Followups() {
               <p className="text-sm">Nenhum follow-up encontrado.</p>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-3">
               {(fus.data || []).map(fu => {
                 const s = STATUS_FU[fu.status] || STATUS_FU.pending
+                const StatusIcon = s.icon
                 const isPending = fu.status === 'pending'
+                const isCancelled = fu.status === 'cancelled'
                 const isAgent = !!fu.agent_id
                 return (
-                  <div key={fu.id} className={`card flex items-start gap-3 ${isAgent ? 'border-purple-500/40 shadow-[0_0_8px_rgba(168,85,247,0.15)]' : ''}`}>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className="text-sm font-medium text-ink">
+                  <div
+                    key={fu.id}
+                    className={`card overflow-hidden transition ${
+                      isAgent ? 'border-purple-500/40 shadow-[0_0_8px_rgba(168,85,247,0.15)]' : ''
+                    }`}
+                  >
+                    {/* Top row: contact + status + actions */}
+                    <div className="flex items-center gap-3 px-4 pt-4 pb-0">
+                      {/* Avatar / status indicator */}
+                      <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                        isAgent ? 'bg-purple-500/15' : 'bg-surface-raised'
+                      }`}>
+                        {isAgent
+                          ? <Bot className="w-4 h-4 text-purple-400" />
+                          : <User className="w-4 h-4 text-ink-ghost" />
+                        }
+                      </div>
+
+                      {/* Name + phone */}
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-sm font-semibold text-ink truncate ${isCancelled ? 'line-through opacity-50' : ''}`}>
                           {fu.contact_name || fu.phone}
-                        </span>
+                        </p>
                         {fu.contact_name && (
-                          <span className="text-xs text-ink-ghost font-mono">{fu.phone}</span>
+                          <div className="flex items-center gap-1 mt-0.5">
+                            <Phone className="w-3 h-3 text-ink-ghost" />
+                            <span className="text-xs text-ink-ghost font-mono truncate">{fu.phone}</span>
+                          </div>
                         )}
-                        <span className={`chip text-[11px] ${s.cls}`}>{s.label}</span>
+                      </div>
+
+                      {/* Status chip */}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`chip text-[11px] ${s.cls} border ${s.border}`}>
+                          <StatusIcon className="w-3 h-3" />
+                          {s.label}
+                        </span>
                         {isAgent && (
-                          <span className="chip text-[11px] text-purple-400 bg-purple-500/10 border border-purple-500/30 flex items-center gap-1">
-                            <Bot className="w-3 h-3" />
+                          <span className="chip text-[11px] text-purple-400 bg-purple-500/10 border border-purple-500/30">
                             {fu.ai_agents?.name || 'Agente IA'}
                           </span>
                         )}
                       </div>
-                      <p className="text-sm text-ink-muted line-clamp-2">{fu.message}</p>
-                      <div className="mt-1.5 flex items-center gap-3 text-[11px] text-ink-ghost">
-                        <span>Agendado: {fmt(fu.scheduled_at)}</span>
-                        {fu.sent_at && <span>Enviado: {fmt(fu.sent_at)}</span>}
-                      </div>
-                      {fu.error_message && (
-                        <p className="text-xs text-status-failed mt-1">{fu.error_message}</p>
+
+                      {/* Actions */}
+                      {isPending && !isAgent && (
+                        <div className="flex gap-0.5 shrink-0 -mr-1">
+                          <button
+                            className="btn-ghost !px-2 !py-1.5 text-xs"
+                            onClick={() => openEdit(fu)}
+                            title="Editar"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            className="btn-ghost !px-2 !py-1.5 text-xs hover:text-status-failed"
+                            onClick={() => handleCancel(fu.id)}
+                            title="Cancelar"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       )}
                     </div>
-                    {isPending && !isAgent && (
-                      <div className="flex gap-1 shrink-0">
-                        <button
-                          className="btn-ghost !px-2 !py-1.5 text-xs"
-                          onClick={() => openEdit(fu)}
-                          title="Editar"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          className="btn-ghost !px-2 !py-1.5 text-xs hover:text-status-failed"
-                          onClick={() => handleCancel(fu.id)}
-                          title="Cancelar"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+
+                    {/* Message body */}
+                    <div className="px-4 pt-3 pb-3">
+                      <p className={`text-sm leading-relaxed ${
+                        isCancelled ? 'text-ink-ghost line-through' : 'text-ink-muted'
+                      } line-clamp-2`}>
+                        {fu.message}
+                      </p>
+                    </div>
+
+                    {/* Footer: timestamps + error */}
+                    <div className={`flex items-center flex-wrap gap-x-4 gap-y-1 px-4 py-2.5 border-t border-line bg-surface-raised/40 ${
+                      fu.error_message ? '' : ''
+                    }`}>
+                      <div className="flex items-center gap-1.5 text-[11px] text-ink-ghost">
+                        <Clock className="w-3 h-3" />
+                        <span>{fmt(fu.scheduled_at)}</span>
                       </div>
-                    )}
+                      {fu.sent_at && (
+                        <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                          <Send className="w-3 h-3" />
+                          <span>{fmt(fu.sent_at)}</span>
+                        </div>
+                      )}
+                      {fu.error_message && (
+                        <p className="text-[11px] text-status-failed flex items-center gap-1.5 ml-auto">
+                          <AlertTriangle className="w-3 h-3 shrink-0" />
+                          <span className="truncate max-w-[260px]">{fu.error_message}</span>
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )
               })}
