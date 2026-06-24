@@ -12,8 +12,12 @@ const POLL_INTERVAL = 3000
 
 export default function CreateInstanceModal({ open, onClose, onCreated, existingInstances = [] }) {
   const toast = useToast()
+  const hasExisting = existingInstances.length > 0
+
   const [step, setStep] = useState(1)
+  const [selectedId, setSelectedId] = useState('')
   const [form, setForm] = useState({ baseUrl: '', apiKey: '', instanceName: '', nickname: '' })
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [errors, setErrors] = useState({})
   const [submitting, setSubmitting] = useState(false)
   const [qrBase64, setQrBase64] = useState(null)
@@ -26,7 +30,6 @@ export default function CreateInstanceModal({ open, onClose, onCreated, existing
     setErrors(e => ({ ...e, [k]: undefined }))
   }
 
-  // Cleanup polling on unmount or close
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
       clearInterval(pollRef.current)
@@ -34,11 +37,22 @@ export default function CreateInstanceModal({ open, onClose, onCreated, existing
     }
   }, [])
 
+  // Auto-select first instance when opening with existing instances
+  useEffect(() => {
+    if (open && hasExisting) {
+      const first = existingInstances[0]
+      setSelectedId(first.id)
+      setForm(f => ({ ...f, baseUrl: first.baseUrl, apiKey: first.apiKey }))
+    }
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!open) {
       stopPolling()
       setStep(1)
+      setSelectedId('')
       setForm({ baseUrl: '', apiKey: '', instanceName: '', nickname: '' })
+      setShowAdvanced(false)
       setErrors({})
       setQrBase64(null)
       setPairingCode(null)
@@ -49,8 +63,10 @@ export default function CreateInstanceModal({ open, onClose, onCreated, existing
 
   useEffect(() => () => stopPolling(), [stopPolling])
 
-  function prefillFrom(inst) {
-    setForm(f => ({ ...f, baseUrl: inst.baseUrl, apiKey: inst.apiKey }))
+  function handleSelectInstance(id) {
+    setSelectedId(id)
+    const inst = existingInstances.find(i => i.id === id)
+    if (inst) setForm(f => ({ ...f, baseUrl: inst.baseUrl, apiKey: inst.apiKey }))
   }
 
   function validate() {
@@ -74,7 +90,6 @@ export default function CreateInstanceModal({ open, onClose, onCreated, existing
         instanceName: form.instanceName,
       })
 
-      // Extract QR code from response
       const qr = res?.qrcode?.base64 || res?.base64 || res?.qr || null
       const code = res?.qrcode?.pairingCode || res?.pairingCode || null
       setQrBase64(qr)
@@ -103,7 +118,7 @@ export default function CreateInstanceModal({ open, onClose, onCreated, existing
           await saveInstance()
         }
       } catch {
-        // keep polling even on transient errors
+        // keep polling on transient errors
       }
     }, POLL_INTERVAL)
   }
@@ -137,56 +152,95 @@ export default function CreateInstanceModal({ open, onClose, onCreated, existing
       open={open}
       onClose={handleClose}
       title="Criar instância via API"
-      subtitle="Crie e conecte uma instância Evolution diretamente"
+      subtitle={hasExisting
+        ? 'Crie uma nova instância usando seu servidor Evolution existente'
+        : 'Conecte seu primeiro servidor Evolution'
+      }
       size="md"
     >
       {step === 1 && (
         <div className="space-y-4">
-          {existingInstances.length > 0 && (
-            <div>
-              <label className="label">Preencher de instância existente</label>
-              <div className="relative">
-                <select
-                  className="w-full appearance-none pr-8"
-                  defaultValue=""
-                  onChange={e => {
-                    const inst = existingInstances.find(i => i.id === e.target.value)
-                    if (inst) prefillFrom(inst)
-                  }}
-                >
-                  <option value="">Selecionar...</option>
-                  {existingInstances.map(inst => (
-                    <option key={inst.id} value={inst.id}>{inst.name}</option>
-                  ))}
-                </select>
-                <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-ghost pointer-events-none" />
+          {/* If existing instances: select server, hide URL/key */}
+          {hasExisting ? (
+            <>
+              <div>
+                <label className="label">Servidor Evolution</label>
+                <div className="relative">
+                  <select
+                    className="w-full appearance-none pr-8"
+                    value={selectedId}
+                    onChange={e => handleSelectInstance(e.target.value)}
+                  >
+                    {existingInstances.map(inst => (
+                      <option key={inst.id} value={inst.id}>{inst.name} — {inst.baseUrl}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-ghost pointer-events-none" />
+                </div>
+                <p className="text-xs text-ink-ghost mt-1">URL e API Key serão reutilizadas deste servidor</p>
               </div>
-              <p className="text-xs text-ink-ghost mt-1">Copia URL base e API Key</p>
-            </div>
+
+              <button
+                type="button"
+                className="text-xs text-ink-ghost hover:text-ink-faint transition-colors"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+              >
+                {showAdvanced ? '▾ Ocultar URL/API Key' : '▸ Usar outro servidor (avançado)'}
+              </button>
+
+              {showAdvanced && (
+                <div className="space-y-3 pl-3 border-l-2 border-line">
+                  <div>
+                    <label className="label">URL base</label>
+                    <input
+                      className={`w-full ${errors.baseUrl ? 'border-status-failed' : ''}`}
+                      placeholder="https://sua-evolution.exemplo.com"
+                      value={form.baseUrl}
+                      onChange={e => set('baseUrl', e.target.value)}
+                    />
+                    {errors.baseUrl && <p className="text-xs text-status-failed mt-1">{errors.baseUrl}</p>}
+                  </div>
+                  <div>
+                    <label className="label">API Key</label>
+                    <input
+                      className={`w-full font-mono text-xs ${errors.apiKey ? 'border-status-failed' : ''}`}
+                      type="password"
+                      value={form.apiKey}
+                      onChange={e => set('apiKey', e.target.value)}
+                    />
+                    {errors.apiKey && <p className="text-xs text-status-failed mt-1">{errors.apiKey}</p>}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            /* No existing instances: show full form */
+            <>
+              <div>
+                <label className="label">URL base</label>
+                <input
+                  className={`w-full ${errors.baseUrl ? 'border-status-failed' : ''}`}
+                  placeholder="https://sua-evolution.exemplo.com"
+                  value={form.baseUrl}
+                  onChange={e => set('baseUrl', e.target.value)}
+                />
+                {errors.baseUrl && <p className="text-xs text-status-failed mt-1">{errors.baseUrl}</p>}
+                <p className="text-xs text-ink-ghost mt-1">Sem barra no final</p>
+              </div>
+
+              <div>
+                <label className="label">API Key</label>
+                <input
+                  className={`w-full font-mono text-xs ${errors.apiKey ? 'border-status-failed' : ''}`}
+                  type="password"
+                  placeholder="••••••••••••••••••••••••"
+                  value={form.apiKey}
+                  onChange={e => set('apiKey', e.target.value)}
+                />
+                {errors.apiKey && <p className="text-xs text-status-failed mt-1">{errors.apiKey}</p>}
+              </div>
+            </>
           )}
-
-          <div>
-            <label className="label">URL base</label>
-            <input
-              className={`w-full ${errors.baseUrl ? 'border-status-failed' : ''}`}
-              placeholder="https://sua-evolution.exemplo.com"
-              value={form.baseUrl}
-              onChange={e => set('baseUrl', e.target.value)}
-            />
-            {errors.baseUrl && <p className="text-xs text-status-failed mt-1">{errors.baseUrl}</p>}
-          </div>
-
-          <div>
-            <label className="label">API Key</label>
-            <input
-              className={`w-full font-mono text-xs ${errors.apiKey ? 'border-status-failed' : ''}`}
-              type="password"
-              placeholder="••••••••••••••••••••••••"
-              value={form.apiKey}
-              onChange={e => set('apiKey', e.target.value)}
-            />
-            {errors.apiKey && <p className="text-xs text-status-failed mt-1">{errors.apiKey}</p>}
-          </div>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
