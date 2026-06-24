@@ -169,6 +169,29 @@ export async function listMessages(conversationId) {
   return data || []
 }
 
+/* ── Conversation AI toggle ─────────────────────────────────── */
+
+export async function getConvAiStatus(agentId, phone) {
+  const { data, error } = await supabase
+    .from('ai_conversations')
+    .select('is_on')
+    .eq('agent_id', agentId)
+    .eq('phone', phone)
+    .maybeSingle()
+  if (error) throw error
+  // null row = never interacted → treat as true (n8n default)
+  return data?.is_on ?? true
+}
+
+export async function setConvAiStatus(agentId, phone, isOn) {
+  const { error } = await supabase
+    .from('ai_conversations')
+    .update({ is_on: isOn })
+    .eq('agent_id', agentId)
+    .eq('phone', phone)
+  if (error) throw error
+}
+
 /* ── Dashboard stats ───────────────────────────────────────── */
 
 export async function getDailyConversationStats() {

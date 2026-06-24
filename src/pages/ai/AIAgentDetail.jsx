@@ -7,6 +7,7 @@ import { useToast } from '../../components/Toast'
 import {
   listAgents, listConversations, listFollowups,
   cancelFollowup, updateFollowup, createFollowup, getWebhookUrl, listMessages,
+  getConvAiStatus, setConvAiStatus,
 } from '../../lib/aiAgents'
 import AIAgentForm from './AIAgentForm'
 import Modal from '../../components/Modal'
@@ -134,9 +135,69 @@ function ConfigTab({ agent, onEdit }) {
   )
 }
 
+/* ── AI on/off toggle per conversation ────────────────────────── */
+
+function AiToggle({ agentId, phone }) {
+  const toast = useToast()
+  const [isOn, setIsOn] = useState(null) // null = loading
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let stale = false
+    getConvAiStatus(agentId, phone)
+      .then(v => { if (!stale) setIsOn(v) })
+      .catch(() => { if (!stale) setIsOn(null) })
+    return () => { stale = true }
+  }, [agentId, phone])
+
+  async function toggle() {
+    if (busy || isOn === null) return
+    const next = !isOn
+    setIsOn(next) // optimistic
+    setBusy(true)
+    try {
+      await setConvAiStatus(agentId, phone, next)
+      toast.success(next ? 'IA reativada para este contato.' : 'Atendimento humano ativado.')
+    } catch (err) {
+      setIsOn(!next) // rollback
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Still loading or row doesn't exist
+  if (isOn === null) return null
+
+  return (
+    <div className="flex items-center gap-2 shrink-0">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={isOn}
+        onClick={toggle}
+        disabled={busy}
+        title={isOn ? 'IA ativa — clique para desligar' : 'Atendimento humano — clique para religar IA'}
+        className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${
+          busy ? 'opacity-50 cursor-wait' : 'cursor-pointer'
+        } ${isOn ? 'bg-accent' : 'bg-amber-500'}`}
+      >
+        <span
+          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition ${
+            isOn ? 'translate-x-4' : 'translate-x-0.5'
+          }`}
+        />
+      </button>
+      <span className={`text-[11px] font-medium whitespace-nowrap ${isOn ? 'text-accent' : 'text-amber-400'}`}>
+        {isOn ? 'IA Ativa' : 'Humano'}
+      </span>
+    </div>
+  )
+}
+
 /* ── Chat messages panel (inline, no modal) ──────────────────── */
 
-function MessagesPanel({ conv, onBack }) {
+function MessagesPanel({ conv, agentId, onBack }) {
   const load = useCallback(() => listMessages(conv.id), [conv.id])
   const msgs = useAsync(load, [conv.id])
   const bottomRef = useRef(null)
@@ -197,6 +258,7 @@ function MessagesPanel({ conv, onBack }) {
             Ver no CRM
           </Link>
         )}
+        {agentId && <AiToggle agentId={agentId} phone={conv.phone} />}
       </div>
 
       {/* Messages */}
@@ -371,6 +433,7 @@ function ConversationsTab({ agentId }) {
           <MessagesPanel
             key={selectedConv.id}
             conv={selectedConv}
+            agentId={agentId}
             onBack={() => setSelectedConv(null)}
           />
         ) : (
