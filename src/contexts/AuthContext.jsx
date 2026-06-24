@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { getProfile } from '../lib/auth'
 
@@ -8,13 +8,16 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [account, setAccount] = useState(null)
   const [loading, setLoading] = useState(true)
+  const currentUidRef = useRef(null)
 
   async function loadAccount(authUser) {
     if (!authUser) {
+      currentUidRef.current = null
       setUser(null)
       setAccount(null)
       return
     }
+    currentUidRef.current = authUser.id
     setUser(authUser)
     // Retry up to 3x with 1s delay — accounts row may not exist yet right after email confirmation
     let profile = null
@@ -38,8 +41,12 @@ export function AuthProvider({ children }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      // Token refresh on tab focus doesn't need full reload
+      // Skip events that don't represent an actual auth change —
+      // token refresh and re-emitted SIGNED_IN on tab refocus
+      // would unmount the entire app via loading state.
       if (event === 'TOKEN_REFRESHED') return
+      if (event === 'SIGNED_IN' && session?.user?.id === currentUidRef.current) return
+
       setLoading(true)
       loadAccount(session?.user ?? null).finally(() => setLoading(false))
     })
