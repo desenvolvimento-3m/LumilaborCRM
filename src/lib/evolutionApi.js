@@ -137,7 +137,11 @@ export async function createRemoteInstance({ baseUrl: rawUrl, apiKey, instanceNa
   return apiFetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: apiKey },
-    body: JSON.stringify({ instanceName }),
+    body: JSON.stringify({
+      instanceName,
+      integration: 'WHATSAPP-BAILEYS',
+      qrcode: true,
+    }),
   })
 }
 
