@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { X } from 'lucide-react'
 
 export default function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }) {
@@ -6,12 +6,14 @@ export default function Modal({ open, onClose, title, subtitle, children, footer
     if (!open) return
     const onKey = (e) => e.key === 'Escape' && onClose?.()
     window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    document.body.style.overflow = 'hidden'
+    return () => { document.body.style.overflow = '' }
+  }, [open])
 
   if (!open) return null
 

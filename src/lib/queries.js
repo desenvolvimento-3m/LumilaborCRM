@@ -263,7 +263,19 @@ export async function deleteTask(taskId) {
 // Atualiza o status de um vínculo task_group específico (para envio manual).
 // O filtro .eq('status', 'pending') é intencional: impede sobrescrever um
 // grupo já marcado como 'sent' em caso de chamadas concorrentes (idempotência).
+// Verifica ownership da task antes de atualizar.
 export async function updateTaskGroupStatus(taskId, groupId, status, extra = {}) {
+  const account_id = await getAccountId()
+  // Verify the parent task belongs to the current user
+  const { data: task, error: tErr } = await supabase
+    .from('tasks')
+    .select('id')
+    .eq('id', taskId)
+    .eq('account_id', account_id)
+    .maybeSingle()
+  if (tErr) throw tErr
+  if (!task) throw new Error('Task não encontrada ou sem permissão.')
+
   const { error } = await supabase
     .from('task_groups')
     .update({ status, ...extra })

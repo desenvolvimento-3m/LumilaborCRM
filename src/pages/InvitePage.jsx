@@ -51,12 +51,18 @@ export default function InvitePage() {
     }).catch(() => setError('Erro ao carregar o convite.')).finally(() => setLoading(false))
   }, [token])
 
+  // Clear invite token from sessionStorage after use or on unmount
+  useEffect(() => {
+    return () => sessionStorage.removeItem('invite_token')
+  }, [])
+
   // Aceita o convite
   async function handleAccept() {
     setAccepting(true)
     try {
       const result = await acceptInvite(token)
       if (result?.ok === false) throw new Error(result.error || 'Erro ao aceitar convite.')
+      sessionStorage.removeItem('invite_token')
       setAccepted(true)
       // Redireciona após 2 s
       setTimeout(() => {

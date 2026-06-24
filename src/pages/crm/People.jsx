@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Users, Plus, Search, Upload, Pencil, Trash2, Eye, Phone, Mail, Tag, Clock, Share2 } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
 import { LoadingState, ErrorState, EmptyState } from '../../components/States'
@@ -41,6 +41,11 @@ export default function People() {
   const [csvOpen, setCsvOpen] = useState(false)
   const [tagFilter, setTagFilter] = useState(null)
   const [shareOpen, setShareOpen] = useState(false)
+
+  // Cleanup debounce timer on unmount
+  useEffect(() => {
+    return () => clearTimeout(searchTimerRef.current)
+  }, [])
 
   function handleSearch(val) {
     setSearch(val)

@@ -5,6 +5,11 @@ async function getAccountId() {
   return session?.user?.id ?? null
 }
 
+/** Escape special ILIKE characters in search input */
+function sanitizeSearch(input) {
+  return input.replace(/[%_\\]/g, '\\$&')
+}
+
 function buildPersonPayload(form) {
   return {
     full_name: form.full_name?.trim() || '',
@@ -25,7 +30,8 @@ export async function listPeople(search = '') {
   let q = supabase.from('crm_people').select('*').eq('account_id', accountId).order('full_name')
   if (search.trim()) {
     const t = search.trim()
-    q = q.or(`full_name.ilike.%${t}%,whatsapp.ilike.%${t}%,email.ilike.%${t}%`)
+    const s = sanitizeSearch(t)
+    q = q.or(`full_name.ilike.%${s}%,whatsapp.ilike.%${s}%,email.ilike.%${s}%`)
   }
   const { data: owned, error } = await q
   if (error) throw error
@@ -41,7 +47,8 @@ export async function listPeople(search = '') {
     let sq = supabase.from('crm_people').select('*').in('account_id', ownerIds).order('full_name')
     if (search.trim()) {
       const t = search.trim()
-      sq = sq.or(`full_name.ilike.%${t}%,whatsapp.ilike.%${t}%,email.ilike.%${t}%`)
+      const s = sanitizeSearch(t)
+      sq = sq.or(`full_name.ilike.%${s}%,whatsapp.ilike.%${s}%,email.ilike.%${s}%`)
     }
     const { data: sharedPeople } = await sq
     if (sharedPeople) {
@@ -147,7 +154,16 @@ export async function getFunnel(id) {
     .maybeSingle()
   if (ownErr) throw ownErr
   if (owned) return owned
-  // Fallback for shared viewers (requires RLS policy allowing access via shares)
+  // Fallback: check if user has a share for this funnel before allowing access
+  const { data: share } = await supabase
+    .from('shares')
+    .select('id')
+    .eq('resource', 'funnel')
+    .eq('funnel_id', id)
+    .eq('shared_with', account_id)
+    .maybeSingle()
+  if (!share) throw new Error('Funil não encontrado.')
+
   const { data, error } = await supabase
     .from('crm_funnels')
     .select('*')

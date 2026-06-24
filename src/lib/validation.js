@@ -57,5 +57,3 @@ export function validateTask(form, groupIds) {
 
   return errors
 }
-
-export const hasErrors = (errors) => Object.keys(errors).length > 0

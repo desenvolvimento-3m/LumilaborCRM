@@ -1,24 +1,27 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { ToastProvider } from './components/Toast'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import Layout from './components/Layout'
-import Dashboard from './pages/Dashboard'
-import Tasks from './pages/Tasks'
-import Groups from './pages/Groups'
-import Calendar from './pages/Calendar'
-import Settings from './pages/Settings'
-import Login from './pages/Login'
-import Signup from './pages/Signup'
-import Profile from './pages/Profile'
-import Admin from './pages/Admin'
-import Campaigns from './pages/Campaigns'
-import Followups from './pages/Followups'
-import People from './pages/crm/People'
-import Funnels from './pages/crm/Funnels'
-import FunnelKanban from './pages/crm/FunnelKanban'
-import AIAgents from './pages/ai/AIAgents'
-import AIAgentDetail from './pages/ai/AIAgentDetail'
-import InvitePage from './pages/InvitePage'
+
+// Route-based code splitting — each page loaded on demand
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Tasks = lazy(() => import('./pages/Tasks'))
+const Groups = lazy(() => import('./pages/Groups'))
+const Calendar = lazy(() => import('./pages/Calendar'))
+const Settings = lazy(() => import('./pages/Settings'))
+const Login = lazy(() => import('./pages/Login'))
+const Signup = lazy(() => import('./pages/Signup'))
+const Profile = lazy(() => import('./pages/Profile'))
+const Admin = lazy(() => import('./pages/Admin'))
+const Campaigns = lazy(() => import('./pages/Campaigns'))
+const Followups = lazy(() => import('./pages/Followups'))
+const People = lazy(() => import('./pages/crm/People'))
+const Funnels = lazy(() => import('./pages/crm/Funnels'))
+const FunnelKanban = lazy(() => import('./pages/crm/FunnelKanban'))
+const AIAgents = lazy(() => import('./pages/ai/AIAgents'))
+const AIAgentDetail = lazy(() => import('./pages/ai/AIAgentDetail'))
+const InvitePage = lazy(() => import('./pages/InvitePage'))
 
 function Spinner() {
   return (
@@ -53,40 +56,44 @@ function AdminRoute({ children }) {
 
 function AppRoutes() {
   return (
-    <Routes>
-      {/* Public pages */}
-      <Route path="/invite" element={<InvitePage />} />
-      <Route path="/login" element={<AuthRoute><Login /></AuthRoute>} />
-      <Route path="/signup" element={<AuthRoute><Signup /></AuthRoute>} />
+    <Suspense fallback={<Spinner />}>
+      <Routes>
+        {/* Public pages */}
+        <Route path="/invite" element={<InvitePage />} />
+        <Route path="/login" element={<AuthRoute><Login /></AuthRoute>} />
+        <Route path="/signup" element={<AuthRoute><Signup /></AuthRoute>} />
 
-      {/* Protected app pages (wrapped in Layout) */}
-      <Route
-        path="/*"
-        element={
-          <ProtectedRoute>
-            <Layout>
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/tasks" element={<Tasks />} />
-                <Route path="/groups" element={<Groups />} />
-                <Route path="/calendar" element={<Calendar />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="/campaigns" element={<Campaigns />} />
-                <Route path="/followups" element={<Followups />} />
-                <Route path="/profile" element={<Profile />} />
-                <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
-                <Route path="/crm/people" element={<People />} />
-                <Route path="/crm/funnels" element={<Funnels />} />
-                <Route path="/crm/funnels/:id" element={<FunnelKanban />} />
-                <Route path="/ai-agents" element={<AIAgents />} />
-                <Route path="/ai-agents/:id" element={<AIAgentDetail />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </Layout>
-          </ProtectedRoute>
-        }
-      />
-    </Routes>
+        {/* Protected app pages (wrapped in Layout) */}
+        <Route
+          path="/*"
+          element={
+            <ProtectedRoute>
+              <Layout>
+                <Suspense fallback={<Spinner />}>
+                  <Routes>
+                    <Route path="/" element={<Dashboard />} />
+                    <Route path="/tasks" element={<Tasks />} />
+                    <Route path="/groups" element={<Groups />} />
+                    <Route path="/calendar" element={<Calendar />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/campaigns" element={<Campaigns />} />
+                    <Route path="/followups" element={<Followups />} />
+                    <Route path="/profile" element={<Profile />} />
+                    <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+                    <Route path="/crm/people" element={<People />} />
+                    <Route path="/crm/funnels" element={<Funnels />} />
+                    <Route path="/crm/funnels/:id" element={<FunnelKanban />} />
+                    <Route path="/ai-agents" element={<AIAgents />} />
+                    <Route path="/ai-agents/:id" element={<AIAgentDetail />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Routes>
+                </Suspense>
+              </Layout>
+            </ProtectedRoute>
+          }
+        />
+      </Routes>
+    </Suspense>
   )
 }
 

@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast'
 import { MessageTypeIcon } from '../components/Badges'
 import { MESSAGE_TYPE_LIST, MESSAGE_TYPES } from '../lib/constants'
 import { createTask, updateTask, listGroups, listTaskGroups } from '../lib/queries'
-import { validateTask, hasErrors } from '../lib/validation'
+import { validateTask } from '../lib/validation'
 import { localInputToISO, isoToLocalInput } from '../lib/format'
 import { getInstances } from '../lib/evolutionApi'
 
@@ -101,7 +101,7 @@ export default function TaskForm({ open, onClose, task, onSaved }) {
     const payload = { ...form, scheduled_at: scheduledISO }
     const errs = validateTask(payload, selectedGroups)
     setErrors(errs)
-    if (hasErrors(errs)) return
+    if (Object.keys(errs).length > 0) return
 
     setBusy(true)
     try {

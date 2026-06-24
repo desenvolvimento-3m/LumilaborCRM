@@ -83,7 +83,8 @@ export async function listConversations(agentId, { search = '' } = {}) {
     .order('last_message_at', { ascending: false, nullsFirst: false })
 
   if (search.trim()) {
-    q = q.or(`phone.ilike.%${search}%,contact_name.ilike.%${search}%`)
+    const s = sanitizeSearch(search.trim())
+    q = q.or(`phone.ilike.%${s}%,contact_name.ilike.%${s}%`)
   }
 
   const { data, error } = await q
@@ -210,7 +211,27 @@ export async function getDailyConversationStats() {
 
 /* ── Helpers ────────────────────────────────────────────────── */
 
+/** Escape special ILIKE characters in search input */
+function sanitizeSearch(input) {
+  return input.replace(/[%_\\]/g, '\\$&')
+}
+
+/** Validate that a URL uses http/https protocol */
+function validateUrl(url) {
+  try {
+    const parsed = new URL(url)
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error('URL deve usar protocolo http:// ou https://')
+    }
+    return parsed.href
+  } catch (e) {
+    if (e.message.includes('protocolo')) throw e
+    throw new Error('URL inválida. Verifique o formato (ex: https://api.exemplo.com)')
+  }
+}
+
 export function getWebhookUrl(agent) {
   if (!agent?.n8n_base_url || !agent?.id) return null
-  return `${agent.n8n_base_url.replace(/\/$/, '')}/webhook/ai-agent?agent=${agent.id}`
+  const base = validateUrl(agent.n8n_base_url)
+  return `${base.replace(/\/$/, '')}/webhook/ai-agent?agent=${agent.id}`
 }

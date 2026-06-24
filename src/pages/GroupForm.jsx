@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Modal from '../components/Modal'
 import { useToast } from '../components/Toast'
 import { createGroup, updateGroup } from '../lib/queries'
-import { validateGroup, hasErrors } from '../lib/validation'
+import { validateGroup } from '../lib/validation'
 
 const EMPTY = { name: '', whatsapp_id: '', description: '', active: true }
 
@@ -25,7 +25,7 @@ export default function GroupForm({ open, onClose, group, onSaved }) {
   async function handleSave() {
     const errs = validateGroup(form)
     setErrors(errs)
-    if (hasErrors(errs)) return
+    if (Object.keys(errs).length > 0) return
 
     setBusy(true)
     try {

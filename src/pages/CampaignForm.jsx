@@ -39,6 +39,7 @@ export default function CampaignForm({ open, onClose, campaign, onSaved }) {
 
   useEffect(() => {
     if (!open) return
+    let stale = false
     setErrors({})
     setContactsText('')
     if (campaign) {
@@ -60,6 +61,7 @@ export default function CampaignForm({ open, onClose, campaign, onSaved }) {
     }
 
     getInstances().then((inst) => {
+      if (stale) return
       setInstances(inst)
       // Set first instance as default if none selected
       setForm((f) => ({
@@ -67,6 +69,8 @@ export default function CampaignForm({ open, onClose, campaign, onSaved }) {
         evolution_instance_id: f.evolution_instance_id || inst[0]?.id || '',
       }))
     }).catch(() => {})
+
+    return () => { stale = true }
   }, [open, campaign]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const parsed = useMemo(() => {

@@ -44,8 +44,20 @@ export async function updateProfile(userId, { name, company }) {
   return data
 }
 
-// Admin only
+// Admin only — verifies caller has admin role before executing
+async function requireAdmin() {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session?.user?.id) throw new Error('Não autenticado.')
+  const { data: account } = await supabase
+    .from('accounts')
+    .select('role')
+    .eq('id', session.user.id)
+    .single()
+  if (account?.role !== 'admin') throw new Error('Acesso restrito a administradores.')
+}
+
 export async function listAccounts() {
+  await requireAdmin()
   const { data, error } = await supabase
     .from('accounts')
     .select('*')
@@ -55,6 +67,7 @@ export async function listAccounts() {
 }
 
 export async function setAccountActive(id, active) {
+  await requireAdmin()
   const { error } = await supabase.from('accounts').update({ active }).eq('id', id)
   if (error) throw error
 }

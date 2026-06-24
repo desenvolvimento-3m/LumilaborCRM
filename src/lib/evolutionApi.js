@@ -93,6 +93,20 @@ export async function migrateFromLocalStorage() {
 
 /* ── Internal helpers ────────────────────────────────────────── */
 
+/** Validate that a URL uses http/https protocol */
+function validateUrl(url) {
+  try {
+    const parsed = new URL(url)
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error('URL deve usar protocolo http:// ou https://')
+    }
+    return parsed.href
+  } catch (e) {
+    if (e.message.includes('protocolo')) throw e
+    throw new Error('URL inválida. Verifique o formato (ex: https://api.exemplo.com)')
+  }
+}
+
 /** DB uses snake_case; callers expect camelCase fields */
 function normalizeInst(row) {
   return {
@@ -110,7 +124,7 @@ function getHeaders(inst) {
 }
 
 function baseUrl(inst) {
-  return inst.baseUrl.replace(/\/$/, '')
+  return validateUrl(inst.baseUrl).replace(/\/$/, '')
 }
 
 async function apiFetch(url, opts = {}) {
@@ -132,7 +146,7 @@ async function apiFetch(url, opts = {}) {
 /* ── Create instance via API ─────────────────────────────────── */
 
 export async function createRemoteInstance({ baseUrl: rawUrl, apiKey, instanceName }) {
-  const base = rawUrl.replace(/\/$/, '')
+  const base = validateUrl(rawUrl).replace(/\/$/, '')
   const url = `${base}/instance/create`
   return apiFetch(url, {
     method: 'POST',
@@ -148,7 +162,7 @@ export async function createRemoteInstance({ baseUrl: rawUrl, apiKey, instanceNa
 /* ── Connection state check ──────────────────────────────────── */
 
 export async function checkConnectionState({ baseUrl: rawUrl, apiKey, instanceName }) {
-  const base = rawUrl.replace(/\/$/, '')
+  const base = validateUrl(rawUrl).replace(/\/$/, '')
   const url = `${base}/instance/connectionState/${instanceName}`
   return apiFetch(url, {
     headers: { 'Content-Type': 'application/json', apikey: apiKey },

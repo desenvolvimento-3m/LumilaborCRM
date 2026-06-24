@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { Clock, Plus, Pencil, X, User, Users, Bot } from 'lucide-react'
 import { useAsync } from '../hooks/useAsync'
 import { LoadingState, ErrorState } from '../components/States'
@@ -55,8 +55,10 @@ export default function Followups() {
   // people selector
   const [people, setPeople] = useState([])
   const [peopleSearch, setPeopleSearch] = useState('')
+  const [debouncedPeopleSearch, setDebouncedPeopleSearch] = useState('')
   const [peopleSelected, setPeopleSelected] = useState(new Set())
   const [peopleLoading, setPeopleLoading] = useState(false)
+  const peopleTimerRef = useRef(null)
 
   // crm funnel/stage selector
   const [funnels, setFunnels] = useState([])
@@ -77,17 +79,31 @@ export default function Followups() {
   useEffect(() => {
     if (createMode !== 'people' || !createOpen) return
     setPeopleSearch('')
+    setDebouncedPeopleSearch('')
     setPeopleSelected(new Set())
     setPeopleLoading(true)
     listPeople('').then(setPeople).catch(() => {}).finally(() => setPeopleLoading(false))
   }, [createMode, createOpen])
 
-  // re-search people
+  // debounced people search
   useEffect(() => {
     if (createMode !== 'people') return
-    setPeopleLoading(true)
-    listPeople(peopleSearch).then(setPeople).catch(() => {}).finally(() => setPeopleLoading(false))
+    clearTimeout(peopleTimerRef.current)
+    peopleTimerRef.current = setTimeout(() => setDebouncedPeopleSearch(peopleSearch), 400)
+    return () => clearTimeout(peopleTimerRef.current)
   }, [peopleSearch, createMode])
+
+  // re-search people (uses debounced value)
+  useEffect(() => {
+    if (createMode !== 'people' || !createOpen) return
+    let stale = false
+    setPeopleLoading(true)
+    listPeople(debouncedPeopleSearch)
+      .then(data => { if (!stale) setPeople(data) })
+      .catch(() => {})
+      .finally(() => { if (!stale) setPeopleLoading(false) })
+    return () => { stale = true }
+  }, [debouncedPeopleSearch, createMode, createOpen])
 
   // load funnels when switching to CRM mode
   useEffect(() => {
