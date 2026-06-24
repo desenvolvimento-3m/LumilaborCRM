@@ -4,24 +4,41 @@ import { ToastProvider } from './components/Toast'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import Layout from './components/Layout'
 
+// Auto-reload on stale chunk (deploy changed hashes while user had old index.html)
+function lazyRetry(importFn) {
+  return lazy(() =>
+    importFn().catch(() => {
+      // Chunk failed — likely stale deploy. Reload once.
+      const key = 'chunk_reload'
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, '1')
+        window.location.reload()
+      }
+      // If already reloaded and still failing, surface the error
+      sessionStorage.removeItem(key)
+      return importFn()
+    }),
+  )
+}
+
 // Route-based code splitting — each page loaded on demand
-const Dashboard = lazy(() => import('./pages/Dashboard'))
-const Tasks = lazy(() => import('./pages/Tasks'))
-const Groups = lazy(() => import('./pages/Groups'))
-const Calendar = lazy(() => import('./pages/Calendar'))
-const Settings = lazy(() => import('./pages/Settings'))
-const Login = lazy(() => import('./pages/Login'))
-const Signup = lazy(() => import('./pages/Signup'))
-const Profile = lazy(() => import('./pages/Profile'))
-const Admin = lazy(() => import('./pages/Admin'))
-const Campaigns = lazy(() => import('./pages/Campaigns'))
-const Followups = lazy(() => import('./pages/Followups'))
-const People = lazy(() => import('./pages/crm/People'))
-const Funnels = lazy(() => import('./pages/crm/Funnels'))
-const FunnelKanban = lazy(() => import('./pages/crm/FunnelKanban'))
-const AIAgents = lazy(() => import('./pages/ai/AIAgents'))
-const AIAgentDetail = lazy(() => import('./pages/ai/AIAgentDetail'))
-const InvitePage = lazy(() => import('./pages/InvitePage'))
+const Dashboard = lazyRetry(() => import('./pages/Dashboard'))
+const Tasks = lazyRetry(() => import('./pages/Tasks'))
+const Groups = lazyRetry(() => import('./pages/Groups'))
+const Calendar = lazyRetry(() => import('./pages/Calendar'))
+const Settings = lazyRetry(() => import('./pages/Settings'))
+const Login = lazyRetry(() => import('./pages/Login'))
+const Signup = lazyRetry(() => import('./pages/Signup'))
+const Profile = lazyRetry(() => import('./pages/Profile'))
+const Admin = lazyRetry(() => import('./pages/Admin'))
+const Campaigns = lazyRetry(() => import('./pages/Campaigns'))
+const Followups = lazyRetry(() => import('./pages/Followups'))
+const People = lazyRetry(() => import('./pages/crm/People'))
+const Funnels = lazyRetry(() => import('./pages/crm/Funnels'))
+const FunnelKanban = lazyRetry(() => import('./pages/crm/FunnelKanban'))
+const AIAgents = lazyRetry(() => import('./pages/ai/AIAgents'))
+const AIAgentDetail = lazyRetry(() => import('./pages/ai/AIAgentDetail'))
+const InvitePage = lazyRetry(() => import('./pages/InvitePage'))
 
 function Spinner() {
   return (
